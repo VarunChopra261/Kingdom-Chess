@@ -6,10 +6,10 @@ import { xywz, NAMES, sq } from './rules.js';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const lin = h => new THREE.Color(h); // hex in, linear out
-// Colour slots set in the Sculta files: 1 body, 2 trim, 3 dark, 4 glow, 5 rim, 6 rock
+// Colour slots set in the Sculta files: 1 body, 2 trim, 3 dark, 4 glow, 5 rim, 6 rock, 7 jewel
 const PAINT = {
-  coral: { 1: lin('#f4452c'), 2: lin('#ffc93c'), 3: lin('#4a0f12'), 4: lin('#fff3b0') },
-  ivory: { 1: lin('#fff1d6'), 2: lin('#6a45e0'), 3: lin('#2a1c57'), 4: lin('#c9b5ff') },
+  coral: { 1: lin('#f4452c'), 2: lin('#ffc93c'), 3: lin('#4a0f12'), 4: lin('#ffffff'), 7: lin('#2f6bff') },
+  ivory: { 1: lin('#fff1d6'), 2: lin('#6a45e0'), 3: lin('#2a1c57'), 4: lin('#c9b5ff'), 7: lin('#ff4f8b') },
 };
 export const BOARDS = [ // index = w + 2z
   { name: 'Day Land', a: '#c5e07c', b: '#82b548', rim: '#f2e2b4', rock: '#a0764c', prop: 'tree' },
@@ -17,6 +17,8 @@ export const BOARDS = [ // index = w + 2z
   { name: 'Day Sky', a: '#a9dcfb', b: '#5cabe3', rim: '#ffffff', rock: '#d5ecfb', prop: 'cloud' },
   { name: 'Night Sky', a: '#7d7be0', b: '#4c48ac', rim: '#2c2a78', rock: '#38338a', prop: 'star' },
 ];
+// Kings are drawn larger so everyone can spot them.
+const big = p => Math.abs(p) === 6 ? 1.22 : 1.12;
 const CX = 2.42, CZ = 2.62, LIFT = 1.1;
 export const place = s => { const [x, y, w, z] = xywz(s); return new THREE.Vector3((w ? CX : -CX) + x - 1.5, z * LIFT, (z ? -CZ : CZ) + 1.5 - y); };
 
@@ -60,7 +62,7 @@ export function makeScene(canvas) {
   const M = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   const G = { dot: new THREE.CylinderGeometry(.15, .15, .03, 24), ring: new THREE.TorusGeometry(.4, .05, 10, 40), thin: new THREE.TorusGeometry(.33, .035, 8, 36), square: new THREE.PlaneGeometry(.965, .965) };
   G.ring.rotateX(Math.PI / 2); G.thin.rotateX(Math.PI / 2); G.square.rotateX(-Math.PI / 2);
-  const C = { move: M('#ffffff', .95), risky: M('#ff9d1f'), jump: M('#ffe14a'), take: M('#ff2350'), pick: M('#ffe14a', .62), last: M('#ffffff', .3), hint: M('#23e07b', .8), cursor: M('#111133') };
+  const C = { move: M('#ffffff', .95), risky: M('#ff9d1f'), jump: M('#ffe14a'), take: M('#ff2350'), pick: M('#ffe14a', .62), last: M('#ffffff', .3), hint: M('#23e07b', .8), cursor: M('#111133'), throne1: M('#ffc01f', .85), 'throne-1': M('#b89bff', .9) };
   const spinners = [];
   function mark(s, kind, color, lift = .02) { const o = new THREE.Mesh(G[kind], C[color]); o.position.copy(place(s)); o.position.y += lift; o.renderOrder = 2; marks.add(o); return o; }
   // A glowing arc from a piece to the matching square next door.
@@ -74,7 +76,7 @@ export function makeScene(canvas) {
   for (let p = 1; p < 7; p++) for (const side of ['coral', 'ivory']) geo[side + p] = geometry(NAMES[p].toLowerCase(), PAINT[side]);
   const spawn = (s, p) => {
     const o = add(geo[(p > 0 ? 'coral' : 'ivory') + Math.abs(p)], solid, place(s)); o.userData = { p, s };
-    o.scale.setScalar(1.12); o.rotation.y = Math.abs(p) === 2 ? (p > 0 ? .35 : Math.PI - .35) : 0; pieces.set(s, o); return o;
+    o.scale.setScalar(big(p)); o.rotation.y = Math.abs(p) === 2 ? (p > 0 ? .35 : Math.PI - .35) : 0; pieces.set(s, o); return o;
   };
   function setBoard(b) { for (const o of pieces.values()) scene.remove(o); pieces.clear(); b.forEach((p, s) => p && spawn(s, p)); dirty(); }
 
@@ -104,8 +106,8 @@ export function makeScene(canvas) {
     o.position.copy(B); o.rotation.y = r0; portal.forEach(r => { scene.remove(r); r.material.dispose(); });
     if (hit) { scene.remove(hit); burst(B, hit.userData.p > 0 ? '#f4452c' : '#fff1d6', Math.abs(hit.userData.p) === 6 ? 40 : 14); }
     onLand?.(!!hit, jump);
-    if (!still.matches) await tween(130, (_, t) => { const k = Math.sin(Math.PI * t) * .12; o.scale.set(1.12 + k, 1.12 - k, 1.12 + k); });
-    o.scale.setScalar(1.12); dirty();
+    if (!still.matches) await tween(130, (_, t) => { const k = Math.sin(Math.PI * t) * .12, z = big(o.userData.p); o.scale.set(z + k, z - k, z + k); });
+    o.scale.setScalar(big(o.userData.p)); dirty();
   }
   let held = null;
   function lift(s) { if (held && held.userData.s !== undefined) held.position.copy(place(held.userData.s)); held = s == null ? null : pieces.get(s) || null; if (held) held.position.y += .22; dirty(); }
@@ -151,6 +153,7 @@ export function makeScene(canvas) {
   function show({ picked = -1, targets = [], last = null, hint = null, danger = -1, cursor = -1 }) {
     for (const o of [...marks.children]) { marks.remove(o); if (o.geometry.type === 'TubeGeometry') o.geometry.dispose(); }
     spinners.length = 0;
+    for (const [s, o] of pieces) if (Math.abs(o.userData.p) === 6) mark(s, 'square', 'throne' + Math.sign(o.userData.p), .01); // the king's square is always coloured
     if (last) for (const s of last) mark(s, 'square', 'last', .012);
     if (danger >= 0) spinners.push(mark(danger, 'ring', 'take', .06));
     if (hint) { for (const s of hint) mark(s, 'square', 'hint', .016); }

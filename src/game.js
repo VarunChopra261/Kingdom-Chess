@@ -53,7 +53,7 @@ function refresh(msg, warn = false) {
   else {
     t = opt.foe === 3 ? `${SIDE[g.turn]}’s turn` : mine ? 'Your turn' : 'Computer is thinking…';
     if (danger >= 0 && mine && picked < 0) s = 'Your king is in danger!';
-    else if (picked >= 0) s = targets.some(x => x.risky) && opt.coach ? 'Orange squares are risky: you could be captured there.' : Math.abs(g.b[picked]) === R.K ? 'Kings move one step and can’t jump.' : 'White dot: move. Yellow ring: jump. Red ring: capture.';
+    else if (picked >= 0) s = R.NAMES[Math.abs(g.b[picked])] + ': ' + (targets.some(x => x.risky) && opt.coach ? 'orange squares are risky, you could be captured there.' : Math.abs(g.b[picked]) === R.K ? 'keep it safe! It moves one step and can’t jump.' : 'white dot to move, yellow ring to jump, red ring to capture.');
     else if (left <= 16) s = `No captures lately. In ${Math.ceil(left / 2)} turns, most pieces wins.`;
     else if (mine) s = 'Move on this board, or jump to the same square next door.';
   }
@@ -70,7 +70,7 @@ const risky = (s, t) => lesson < 0 && opt.coach && R.attackers(R.play(g, [s, t])
 function select(s) {
   clear(); hint = null; picked = s;
   targets = R.movesFrom(g.b, s).map(t => ({ s: t, jump: ((s ^ t) & 48) !== 0, take: g.b[t] !== 0, risky: risky(s, t) }));
-  view.lift(s); sound('pick'); refresh(targets.length ? '' : 'That piece is boxed in. Try another.');
+  view.lift(s); sound('pick'); refresh(targets.length ? '' : `${R.NAMES[Math.abs(g.b[s])]}: boxed in for now. Try another piece.`);
 }
 function tap(s) {
   if (busy || over || !human() || s < 0) return;
@@ -92,6 +92,7 @@ async function commit(m) {
   busy = true; past.push({ g, last }); g = R.play(g, m); last = m; picked = -1; targets = []; hint = null; warned = '';
   over = lesson < 0 ? R.result(g) : null; save();
   view.show({ last });
+  if (Math.abs(p) === R.K) view.show({ last });
   const live = `${SIDE[Math.sign(p)]} ${name} ${jump ? 'jumps' : 'moves'} to ${where(m[1])}${taken ? `, capturing the ${R.NAMES[Math.abs(taken)]}` : ''}.`;
   await view.move(m[0], m[1], (hit, j) => sound(hit ? 'take' : j ? 'jump' : 'move'));
   if (my !== epoch) return;
