@@ -1,0 +1,13 @@
+{
+  "name": "fourfold-chess",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Four-dimensional chess with one new rule, for all ages.",
+  "scripts": {
+    "start": "npx -y serve .",
+    "test": "node --test",
+    "models": "node tools/build-models.js",
+    "selfplay": "node tools/selfplay.js"
+  }
+}

@@ -1,0 +1,2 @@
+# Puffy cloud for the Day Sky board.
+cloud = sphere(0.42, segs=18, at=(0,0,0.2)) | add(sphere(0.32, segs=16, at=(0.42,0.03,0.12))) | add(sphere(0.30, segs=16, at=(-0.43,0,0.10))) | add(sphere(0.2, segs=14, at=(0.74,0,0.04))) | add(sphere(0.19, segs=14, at=(-0.73,0,0.03))) | scale(1,0.75,0.8) | smooth(60) | mat("cloud", color=(1,1,1))

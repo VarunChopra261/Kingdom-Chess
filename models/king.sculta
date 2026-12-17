@@ -1,0 +1,6 @@
+# King: the tallest piece, carrying a tesseract, a cube inside a cube.
+_k = revolve([(0,0),(0.35,0),(0.37,0.03),(0.37,0.11),(0.31,0.16),(0.20,0.24),(0.15,0.58),(0.25,0.66),(0.25,0.70),(0.17,0.75),(0.22,0.98),(0.24,1.02),(0.16,1.08),(0,1.08)], segs=32)
+king = _k | smooth(40) | mat("body")
+_f = box(0.34,0.34,0.34) | cut(box(0.24,0.24,0.5)) | cut(box(0.24,0.5,0.24)) | cut(box(0.5,0.24,0.24))
+frame = _f | rot(0,0,45) | move(0,0,1.26) | mat("trim")
+heart = box(0.15,0.15,0.15) | rot(0,0,45) | move(0,0,1.26) | mat("glow")
