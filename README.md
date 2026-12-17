@@ -1,6 +1,8 @@
 # Fourfold Chess
 
-Chess, folded into four dimensions, with one new rule. Made for all ages, on phones and computers.
+A 4D chess game for all ages. The 64 squares of a chessboard are folded into four small 3D boards, floating in a sky that is half day and half night. Pieces move as they do in chess, or jump to the same square on the board next door. That jump is the one big new idea, and a one-minute tutorial teaches it.
+
+Play the computer at three levels, or a friend on the same device. It runs in the browser on phones, tablets and computers, with nothing to install for players.
 
 ![Four small boards floating in a sky that is half day and half night](docs/screenshot.png)
 

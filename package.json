@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Four-dimensional chess with one new rule, for all ages.",
+  "description": "A 4D chess game for all ages: 64 squares folded into four small 3D boards. Move as in chess, or jump to the same square next door.",
   "scripts": {
     "start": "npx -y serve .",
     "test": "node --test",
