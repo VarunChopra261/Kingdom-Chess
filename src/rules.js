@@ -154,10 +154,46 @@ export function engine(W = 10, H = 8, extra = true) {
     return g;
   }
 
+  // Where a piece could go next turn if the opponent cleared the way: for premoves.
+  // Own pieces block, enemy pieces don't (they may move), and pawns may always aim diagonally.
+  function reach(st, s, side) {
+    const b = st.b, p = b[s] * side, out = new Set(), mine = t => b[t] * side > 0;
+    if (p <= 0) return [];
+    if (p === P) {
+      const x = X(s), y = Y(s), t = s + side * W, start = side > 0 ? 1 : H - 2;
+      if (on(x, y + side) && !mine(t)) { out.add(t); if (y === start && !mine(t + side * W)) out.add(t + side * W); }
+      for (const dx of [-1, 1]) if (on(x + dx, y + side) && !mine(t + dx)) out.add(t + dx);
+    }
+    if (leaps(p)) for (const t of NJ[s]) if (!mine(t)) out.add(t);
+    if (p === K) {
+      for (const t of KJ[s]) if (!mine(t)) out.add(t);
+      const y = side > 0 ? 0 : H - 1, [ks, qs] = side > 0 ? [1, 2] : [4, 8];
+      if (s === at(st.kx, y) && st.castle & ks) out.add(at(W - 2, y));
+      if (s === at(st.kx, y) && st.castle & qs) out.add(at(2, y));
+    }
+    for (const rs of [straight(p) ? ORS[s] : [], diagonal(p) ? DIS[s] : []]) for (const r of rs) for (const t of r) { if (mine(t)) break; out.add(t); }
+    return [...out];
+  }
+
+  // Positions and moves in the notation chess engines use. The Unicorn is written a (archbishop) and the Dragon c (chancellor).
+  const LETTER = ' pnbrqkac';
+  function toFEN(g) {
+    const rows = [];
+    for (let y = H - 1; y >= 0; y--) {
+      let row = '', gap = 0;
+      for (let x = 0; x < W; x++) { const p = g.b[at(x, y)]; if (!p) { gap++; continue; } if (gap) row += gap; gap = 0; const l = LETTER[Math.abs(p)]; row += p > 0 ? l.toUpperCase() : l; }
+      rows.push(row + (gap || ''));
+    }
+    const c = g.castle, cas = (c & 1 ? 'K' : '') + (c & 2 ? 'Q' : '') + (c & 4 ? 'k' : '') + (c & 8 ? 'q' : '') || '-';
+    return `${rows.join('/')} ${g.turn > 0 ? 'w' : 'b'} ${cas} ${g.ep >= 0 ? name(g.ep) : '-'} ${g.half || 0} ${1 + Math.floor(((g.keys?.length || 1) - 1) / 2)}`;
+  }
+  const uci = m => name(from(m)) + name(to(m)) + (promo(m) ? LETTER[promo(m)] : '');
+  const fromUci = (g, text) => legal(g, g.turn).find(m => uci(m) === text);
+
   const perft = (st, side, d) => d === 0 ? 1 : legal(st, side).reduce((n, m) => n + perft(make(st, m, side), -side, d - 1), 0);
   const name = s => String.fromCharCode(97 + X(s)) + (Y(s) + 1);
 
-  return { W, H, S, X, Y, at, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
+  return { W, H, S, X, Y, at, reach, toFEN, uci, fromUci, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
 }
 
 // The game itself

@@ -17,6 +17,11 @@ v=$(node -p "require('./package.json').devDependencies.three.split('.')[1]")
 head -c 300 vendor/three.module.min.js | grep -q "const t=\"$v\"" || fail+=("vendor/three.module.min.js is not three 0.$v (copy it from node_modules/three/build)")
 grep -q 'googleapis\|jsdelivr\|unpkg' index.html && fail+=("index.html loads something from the internet")
 
+# the Fairy-Stockfish engine files must match the pinned npm package
+for f in stockfish.js stockfish.wasm stockfish.worker.js Copying.txt; do cmp -s "vendor/fsf/$f" "node_modules/fairy-stockfish-nnue.wasm/$f" 2>/dev/null || [ ! -d node_modules/fairy-stockfish-nnue.wasm ] || fail+=("vendor/fsf/$f differs from node_modules/fairy-stockfish-nnue.wasm"); [ -f "vendor/fsf/$f" ] || fail+=("missing vendor/fsf/$f"); done
+grep -q '"fairy-stockfish-nnue.wasm": "1.1.12"' package.json || fail+=("update the Fairy-Stockfish version in scripts/check.sh and vendor/fsf/README.md")
+grep -q 'Cross-Origin-Embedder-Policy' serve.json && grep -q 'cross-origin-embedder-policy' apps/desktop/main.cjs && grep -q 'Cross-Origin-Embedder-Policy' android/app/src/main/java/com/varunchopra/fourfoldchess/MainActivity.java || fail+=("an app lost the isolation headers Fairy-Stockfish needs")
+
 node tools/build-www.js >/dev/null && [ -f www/index.html ] && [ -f www/version.json ] || fail+=("tools/build-www.js")
 node -e "JSON.parse(require('fs').readFileSync('capacitor.config.json'))" || fail+=("capacitor.config.json")
 

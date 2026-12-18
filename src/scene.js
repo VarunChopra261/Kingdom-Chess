@@ -77,7 +77,7 @@ export function makeScene(canvas) {
   const M = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   const G = { dot: new THREE.CylinderGeometry(.15, .15, .03, 24), ring: new THREE.TorusGeometry(.43, .05, 10, 40), square: new THREE.PlaneGeometry(.97, .97) };
   G.ring.rotateX(Math.PI / 2); G.square.rotateX(-Math.PI / 2);
-  const C = { move: M('#1d1747', .55), risky: M('#ff7a00', .9), take: M('#ff2350'), pick: M('#ffe14a', .7), last: M('#f6e25a', .45), hint: M('#23c4e0', .75), check: M('#ff2350', .8), cursor: M('#1d1747') };
+  const C = { move: M('#1d1747', .55), risky: M('#ff7a00', .9), take: M('#ff2350'), pick: M('#ffe14a', .7), last: M('#f6e25a', .45), hint: M('#23c4e0', .75), check: M('#ff2350', .8), cursor: M('#1d1747'), pre: M('#e0479e', .6), predot: M('#e0479e', .9) };
   const pulse = [];
   const mark = (s, kind, color, lift = .02) => { const o = new THREE.Mesh(G[kind], C[color]); o.position.copy(place(s)); o.position.y += lift; o.renderOrder = 2; marks.add(o); return o; };
 
@@ -224,7 +224,8 @@ export function makeScene(canvas) {
   }
   const project = v => { v.project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
   const screen = s => project(place(s));
-  const screenAt = (x, z) => project(new THREE.Vector3(x, 0, z));
+  const screenAt = (x, z, y = 0) => project(new THREE.Vector3(x, y, z));
+  const flatView = () => flat;
 
   function frame(t) {
     for (const w of tweens) { const k = Math.max(0, Math.min(1, (t - w.start) / w.ms)); w.fn(k); need = true; if (k >= 1) { tweens.delete(w); w.done(); } }
@@ -235,9 +236,11 @@ export function makeScene(canvas) {
   allIcons(); requestAnimationFrame(frame);
   canvas.addEventListener('webglcontextrestored', () => { allIcons(); dirty(); });
 
-  function show({ picked = -1, targets = [], last = null, hint = null, check = -1, cursor = -1 }) {
+  function show({ picked = -1, targets = [], last = null, hint = null, check = -1, cursor = -1, pre = null, preTargets = [] }) {
     marks.clear(); pulse.length = 0;
     if (last) for (const s of last) mark(s, 'square', 'last', .012);
+    if (pre) for (const s of pre) mark(s, 'square', 'pre', .018); // a premove, in pink
+    for (const s of preTargets) mark(s, 'dot', 'predot', .04);
     if (check >= 0) { mark(check, 'square', 'check', .014); pulse.push(mark(check, 'ring', 'take', .06)); }
     if (hint) for (const s of hint) mark(s, 'square', 'hint', .016);
     if (picked >= 0) mark(picked, 'square', 'pick', .02);
@@ -249,5 +252,5 @@ export function makeScene(canvas) {
     dirty();
   }
   const cheer = side => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => burst(new THREE.Vector3((i - 2) * 2.2, 1.5, (i % 2) * 3 - 1.5), side > 0 ? colorsOf(1) : side < 0 ? colorsOf(-1) : ['#ffffff', '#ffd23f'], 26), i * 220));
-  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, cheer, dirty, setView, setTheme, iconURL };
+  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setTheme, iconURL };
 }

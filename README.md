@@ -46,7 +46,9 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - A 3D board, or a flat 2D board like most chess sites, switched in the menu
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
-- Computer opponent at three levels, or two players on one device
+- Computer opponent at four levels, or two players on one device. Hard and Master are played by [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine: Hard plays at about 1900 Elo and Master at full strength
+- Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
+- Premoves: while the computer is thinking, pick your next move and it plays the moment the computer moves, if it's still legal. Tap anywhere else or press Escape to cancel it
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint
 - Your game is saved, so you can close it and come back
 
@@ -63,12 +65,15 @@ bash scripts/check.sh   # every check CI runs
 
 The web game has no build step. It needs a web server because it uses JavaScript modules.
 
+Fairy-Stockfish needs shared memory, which browsers allow only on pages sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The desktop app, the Android app and `npm start` (through `serve.json`) send them. Anywhere else, Hard and Master use the built-in engine, and the menu says so.
+
 ## Code
 
 | Path | What it does |
 | --- | --- |
 | `src/rules.js` | Chess rules for any board size, with no drawing code |
-| `src/ai.js`, `src/worker.js` | Computer player: alpha-beta search in a web worker |
+| `src/ai.js`, `src/worker.js` | Built-in computer player: alpha-beta search in a web worker. It plays Easy and Medium, and Hard and Master when Fairy-Stockfish can't run |
+| `src/engine.js` | Talks to Fairy-Stockfish in `vendor/fsf/` over UCI, the text protocol chess engines use |
 | `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). The 2D pictures are drawn from the 3D models when the game starts |
 | `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
@@ -79,7 +84,7 @@ The web game has no build step. It needs a web server because it uses JavaScript
 | `apps/desktop/main.cjs` | Desktop app (Electron); installer settings are under `build` in `package.json` |
 | `android/` | Android app (Capacitor) |
 | `tools/build-www.js` | Copies the game into `www/` for both apps |
-| `vendor/` | three.js and the Fredoka font, bundled so the apps work offline |
+| `vendor/` | three.js, the Fredoka font and Fairy-Stockfish, bundled so the apps work offline |
 | `.github/workflows/release.yml` | Builds every installer and publishes a release on each change to the game |
 | `scripts/check.sh` | Every fast check; CI and the Claude Code stop hook run it |
 | `CLAUDE.md`, `.claude/`, `REVIEW.md` | Instructions, safety rules, a stop hook and a verify skill for Claude Code |
@@ -90,4 +95,10 @@ The models are sculpted with [Sculta](https://github.com/wrong-nebula/sculta).
 
 `npm test` checks the move generator against published perft counts, which count every possible sequence of moves a few turns deep. It matches ordinary chess on five standard test positions, and Capablanca chess from the starting position. That covers castling, en passant, promotion and pins.
 
+`npm test` also runs Fairy-Stockfish on random positions and checks that it counts the same moves as the game's own rules, so the engine and the game always agree on what is legal.
+
 `npm run selfplay` plays the computer against itself to check that games finish and that neither colour wins far more often.
+
+## Licences
+
+Fairy-Stockfish is free software under the GNU General Public License version 3. Its files, licence, authors and source links are in `vendor/fsf/`. Anyone who shares an app with the engine inside must also share its licence and a way to get its source code.

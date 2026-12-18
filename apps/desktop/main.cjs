@@ -17,7 +17,8 @@ app.whenReady().then(() => {
   protocol.handle('app', req => {
     const file = path.join(root, decodeURIComponent(new URL(req.url).pathname));
     if (!file.startsWith(root + path.sep)) return new Response('Not found', { status: 404 });
-    return net.fetch(pathToFileURL(file).toString());
+    // Cross-origin isolation gives the page shared memory, which the Fairy-Stockfish engine needs.
+    return net.fetch(pathToFileURL(file).toString()).then(r => new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') || '', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' } }));
   });
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   win = new BrowserWindow({

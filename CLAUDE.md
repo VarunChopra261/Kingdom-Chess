@@ -6,6 +6,7 @@ Test command: `npm test`. Full check, the same one CI runs: `bash scripts/check.
 
 - `src/meshes.js` is generated. Change the `models/*.sculta` file, then run `npm run models`, because hand edits are lost on the next build.
 - `src/rules.js` builds the rules for any board size, and the tests check it against published perft counts for ordinary 8 by 8 chess. Keep it generic, because those counts are the only proof that castling, en passant and promotion are right.
+- Hard and Master use Fairy-Stockfish (`vendor/fsf/`, driven by `src/engine.js`) when the page is cross-origin isolated, and fall back to `src/ai.js` otherwise. Keep the isolation headers in `apps/desktop/main.cjs`, `serve.json` and the Android `MainActivity.java`, and keep the fallback working: the Claude chat preview can't send headers. Fairy-Stockfish is GPL-3.0; keep its licence and source note in `vendor/fsf/`.
 - After any change to `src/ai.js`, run `npm run selfplay` to check that games still finish and neither colour wins far more often.
 - There is no bundler: the browser loads `src/*.js` as plain modules. three.js and the font are copied into `vendor/` so the apps work offline; to upgrade three, change `package.json`, then copy `node_modules/three/build/three.module.min.js` over the vendored one.
 - The desktop (Electron, `apps/desktop/`) and Android (Capacitor, `android/`) apps both show a copy of the game that `tools/build-www.js` puts in `www/`. Never edit `www/`.

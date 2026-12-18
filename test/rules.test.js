@@ -87,3 +87,21 @@ test('computer finds mate in one and only plays legal moves', () => {
     while (!E.result(g) && n++ < 40) { const m = choose(g, level, { depth: level + 1, noise: 30, ms: 100, slip: .2 }); assert.ok(E.legal(g, g.turn).includes(m)); g = E.play(g, m); }
   }
 });
+
+test('premove targets include every move that could become legal', () => {
+  const g0 = E.newGame();
+  const sorted = a => [...a].sort((x, y) => x - y);
+  assert.deepEqual(sorted(E.reach(g0, E.at(1, 0), 1)), [E.at(0, 2), E.at(2, 2)], 'knight b1 can aim at a3 and c3');
+  assert.deepEqual(sorted(E.reach(g0, E.at(4, 1), 1)), [E.at(3, 2), E.at(4, 2), E.at(5, 2), E.at(4, 3)], 'pawn e2 may aim straight or diagonally');
+  assert.deepEqual(E.reach(g0, E.at(0, 0), 1), [], 'rook a1 is boxed in by its own pieces');
+  assert.deepEqual(E.reach(g0, E.at(1, 7), 1), [], 'no premoves for the other side\'s pieces');
+  // Over random games, every legal move must be a premove target, because premoves are chosen before the opponent moves.
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 6; n++) {
+    let g = E.newGame({ shuffle: n % 2 === 1 });
+    for (let ply = 0; ply < 60 && !E.result(g); ply++) {
+      for (const m of E.legal(g, g.turn)) assert.ok(E.reach(g, from(m), g.turn).includes(to(m)), `${E.name(from(m))}-${E.name(to(m))} missing from premove targets`);
+      const ms = E.legal(g, g.turn); g = E.play(g, ms[Math.floor(rnd() * ms.length)]);
+    }
+  }
+});
