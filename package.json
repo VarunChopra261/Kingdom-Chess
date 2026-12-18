@@ -1,13 +1,111 @@
 {
-  "name": "fourfold-chess",
+  "name": "kingdom-chess",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A 4D chess game for all ages: 64 squares folded into four small 3D boards. Move as in chess, or jump to the same square next door.",
+  "description": "Chess on a 10 by 8 board with two new pieces, the Unicorn and the Dragon, for all ages.",
   "scripts": {
     "start": "npx -y serve .",
     "test": "node --test",
     "models": "node tools/build-models.js",
-    "selfplay": "node tools/selfplay.js"
+    "selfplay": "node tools/selfplay.js",
+    "www": "node tools/build-www.js",
+    "desktop": "node tools/build-www.js && electron .",
+    "dist:desktop": "node tools/build-www.js && electron-builder --publish never",
+    "android": "node tools/build-www.js && cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.4",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.4",
+    "@capacitor/core": "^7.4.4",
+    "@fontsource/fredoka": "5.3.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "fairy-stockfish-nnue.wasm": "1.1.12",
+    "three": "0.170.0"
+  },
+  "productName": "Kingdom Chess",
+  "main": "apps/desktop/main.cjs",
+  "author": "Varun Chopra",
+  "homepage": "https://github.com/VarunChopra261/fourfold-chess",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VarunChopra261/fourfold-chess.git"
+  },
+  "build": {
+    "appId": "com.varunchopra.fourfoldchess",
+    "productName": "Kingdom Chess",
+    "copyright": "Copyright © 2026 Varun Chopra",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "apps/desktop/**",
+      "www/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VarunChopra261",
+        "repo": "fourfold-chess",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "kingdom-chess-${version}-windows-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kingdom Chess",
+      "runAfterFinish": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.board-games",
+      "artifactName": "kingdom-chess-${version}-mac.${ext}",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Kingdom Chess ${version}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "artifactName": "kingdom-chess-${version}-linux-${arch}.${ext}",
+      "synopsis": "Chess with a Unicorn and a Dragon",
+      "maintainer": "Varun Chopra <varunchopra261@users.noreply.github.com>"
+    },
+    "deb": {
+      "packageName": "kingdom-chess"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
   }
 }

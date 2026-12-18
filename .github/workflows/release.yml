@@ -1,0 +1,165 @@
+# Builds every installer and publishes a GitHub Release whenever the game changes on main.
+# Pull requests build everything too, so a broken installer shows up before merging, but publish nothing.
+# Version 1.0.N, where N counts the runs of this workflow, so each release is newer than the last.
+name: release
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - 'src/**'
+      - 'vendor/**'
+      - 'models/**'
+      - 'apps/**'
+      - 'android/**'
+      - 'build/**'
+      - 'assets/**'
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - tools/build-www.js
+      - .github/workflows/release.yml
+  pull_request:
+    paths:
+      - index.html
+      - 'src/**'
+      - 'vendor/**'
+      - 'models/**'
+      - 'apps/**'
+      - 'android/**'
+      - 'build/**'
+      - 'assets/**'
+      - capacitor.config.json
+      - package.json
+      - package-lock.json
+      - tools/build-www.js
+      - .github/workflows/release.yml
+  workflow_dispatch:
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 20, cache: npm }
+      - run: bash scripts/check.sh
+
+  desktop:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, flag: --win }
+          - { os: macos-latest, flag: --mac }
+          - { os: ubuntu-latest, flag: --linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - run: node tools/build-www.js
+      - run: npx electron-builder ${{ matrix.flag }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
+            dist/latest*.yml
+            dist/*.blockmap
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Signing key
+        id: key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::The ANDROID_SIGNING secret is not set, so this release has no Android app."
+            exit 0
+          fi
+          pw=$(printf '%s\n' "$SIGNING" | head -n1 | tr -d '\r')
+          echo "::add-mask::$pw"
+          printf '%s\n' "$SIGNING" | tail -n +2 | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+      - if: steps.key.outputs.ready == '1'
+        run: |
+          node tools/build-www.js
+          npx cap sync android
+          cd android
+          ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName="$VERSION"
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk "../dist/kingdom-chess-$VERSION-android.apk"
+      - if: steps.key.outputs.ready == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          if-no-files-found: error
+          path: dist/*.apk
+
+  release:
+    needs: [desktop, android]
+    if: always() && needs.desktop.result == 'success' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGE: ${{ github.event.head_commit.message }}
+          ANDROID: ${{ needs.android.result }}
+        run: |
+          ls -la out
+          {
+            echo "## What changed"
+            echo
+            echo "${CHANGE:-Rebuilt by hand.}" | head -n 20
+            echo
+            echo "## Download"
+            echo
+            echo "| Device | File |"
+            echo "| --- | --- |"
+            echo "| Windows | \`kingdom-chess-$VERSION-windows-setup.exe\` |"
+            echo "| Mac | \`kingdom-chess-$VERSION-mac.dmg\` |"
+            echo "| Linux | \`.AppImage\` (any Linux) or \`.deb\` (Ubuntu, Debian) |"
+            if ls out/*.apk >/dev/null 2>&1; then echo "| Android | \`kingdom-chess-$VERSION-android.apk\` |"; fi
+            echo
+            echo "Windows and Linux apps update themselves. On a Mac or Android, the game shows a button when a new version is out."
+            echo "The apps aren't signed by Apple or Microsoft yet, so the first launch shows a warning. See the README for the one-time steps."
+            if [ "$ANDROID" != "success" ] || ! ls out/*.apk >/dev/null 2>&1; then echo; echo "_No Android app in this release._"; fi
+          } > notes.md
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kingdom Chess $VERSION" --notes-file notes.md --latest

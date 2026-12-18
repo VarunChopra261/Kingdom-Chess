@@ -1,14 +1,16 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fourfold Chess</title>
-<meta name="claude:search" content="A four-dimensional chess game for all ages. A chessboard's 64 squares are folded into four small floating 3D islands: Day Land, Night Land, Day Sky and Night Sky. Pieces move as in chess or jump to the same square on the board next door. Play the computer at three levels or a friend on one device, with a short tutorial, hints and undo. Bright toy-like look, half daytime sky and half night. Also: 4D chess, multi-board chess variant.">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<title>Kingdom Chess</title>
+<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at three levels or a friend on one device, with a tutorial, hints, undo and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
 <style>
-:root{color-scheme:light;--ink:#1d1747;--soft:#544d80;--card:#fffdf7;--coral:#d9331b;--violet:#5b36d6;--sun:#ffd23f;--line:#d9d3ee}
+@font-face{font-family:Fredoka;font-weight:400;font-display:swap;src:url(vendor/fonts/fredoka-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(vendor/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(vendor/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(vendor/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#1d1747;--soft:#4d4778;--card:#fffdf7;--sun:#ffd23f;--violet:#4b2fc4}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
-body{margin:0;color:var(--ink);font:500 16px/1.35 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;background:#6b7fd6}
+body{margin:0;color:var(--ink);font:500 16px/1.35 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;background:#7cc8f5}
 button,input{font:inherit;color:inherit}[hidden]{display:none!important}
 button{min-height:46px;border:0;border-radius:14px;padding:0 16px;background:#ece7fb;cursor:pointer;font-weight:600;touch-action:manipulation}
 button:hover{background:#ded6f8}button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
@@ -18,24 +20,23 @@ button:hover{background:#ded6f8}button:active{transform:translateY(1px)}button:d
 </style></head><body>
 
 <style>
-#sky{position:fixed;inset:0;background:linear-gradient(90deg,#8ed6ff calc(var(--mid,50vw) - 15vmin),#f9bdb0 var(--mid,50vw),#3d3296 calc(var(--mid,50vw) + 13vmin),#1c1a57 100vw)}
-#sky::before{content:"";position:absolute;inset:0;background:linear-gradient(#fff0 35%,#fff6 100%);-webkit-mask:linear-gradient(90deg,#000 30%,#0000 55%);mask:linear-gradient(90deg,#000 30%,#0000 55%)}
-#sky svg{position:absolute;inset:0;width:100%;height:100%}
+#sky{position:fixed;inset:0;background:linear-gradient(#5fb6f0,#a9dcfb 55%,#fde3c7)}
 #board{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-.tag{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;font-size:14px;line-height:1.1;white-space:nowrap}
-#tag0,#tag2{color:#173a63}#tag1,#tag3{color:#fff}
+#coords span{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;color:#fff;text-shadow:0 1px 3px #3b2a1c;line-height:1}
 </style>
-<div id="sky" aria-hidden="true"><svg id="stars"></svg></div>
-<canvas id="board" tabindex="0" role="application" aria-label="Four boards of four by four squares. Arrow keys move the cursor across all four boards, Enter picks a piece or a square, U undoes, H gives a hint."></canvas>
-<div class="tag" id="tag0">Day Land</div><div class="tag" id="tag1">Night Land</div><div class="tag" id="tag2">Day Sky</div><div class="tag" id="tag3">Night Sky</div>
+<div id="sky" aria-hidden="true"></div>
+<canvas id="board" tabindex="0" role="application" aria-label="Chessboard, 10 squares across and 8 deep. Arrow keys move the cursor, Enter picks a piece or a square, U undoes, H gives a hint."></canvas>
+<div id="coords" aria-hidden="true"></div>
 
 <style>
 #top,#bar{position:fixed;left:12px;right:12px;background:var(--card);border-radius:20px;box-shadow:0 6px 24px #130c4a40}
 #top{top:12px;padding:10px 10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
-h1{font-size:21px;line-height:1.15;font-weight:700;margin:0}#turn::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#999;box-shadow:inset 0 0 0 2px #1d174733}
-#turn[data-side="1"]::before{background:#f4452c}#turn[data-side="-1"]::before{background:#fff1d6;box-shadow:inset 0 0 0 3px var(--violet)}
+h1{font-size:21px;line-height:1.15;font-weight:700;margin:0}
+#turn::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#999;vertical-align:-1px}
+#turn[data-side="1"]::before{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#turn[data-side="-1"]::before{background:#2b2d46}
 #right{display:flex;gap:10px;align-items:center}#score{display:flex;gap:8px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-#score span{display:flex;align-items:center;gap:5px}#score i{width:11px;height:15px;border-radius:6px 6px 2px 2px;background:#f4452c}#score span+span i{background:#fff1d6;box-shadow:inset 0 0 0 2px var(--violet)}
+#score span{display:flex;align-items:center;gap:5px}#score i{width:11px;height:15px;border-radius:6px 6px 2px 2px;background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#score span+span i{background:#2b2d46;box-shadow:none}
+#upd{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;text-decoration:none;color:var(--ink);font-weight:600}
 #say{grid-column:1/-1;margin:0;font-size:15px;color:var(--soft);min-height:2.7em}#say.alert{color:#b51f0c;font-weight:600}
 #bar{bottom:12px;padding:10px}#tools,#lessonbar,#endb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#lessonbar,#endb{grid-template-columns:repeat(2,minmax(0,1fr))}
 #bar button{padding:0 8px}
@@ -44,66 +45,88 @@ h1{font-size:21px;line-height:1.15;font-weight:700;margin:0}#turn::before{conten
 .wide #top{top:calc(50% - 170px);padding:18px 20px;grid-template-columns:minmax(0,1fr)}.wide #right{order:3;justify-content:space-between;margin-top:8px}.wide h1{font-size:27px}.wide #say{font-size:17px;min-height:5.4em;margin-top:4px}
 .wide #bar{bottom:auto;top:calc(50% + 100px)}
 @media(max-height:480px){.wide #top{top:14px}.wide #bar{top:auto;bottom:14px}.wide #say{min-height:0;font-size:15px}.wide #end p{display:none}}
+.clk{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#fffdf7e6;box-shadow:0 3px 12px #130c4a33;font-size:15px;font-weight:600;color:var(--soft);min-width:128px}
+.clk b{margin-left:auto;font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}.clk i{width:12px;height:12px;border-radius:50%;background:#2b2d46}#clkBot i{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}
+.clk.on{background:#fff;outline:3px solid var(--violet)}.clk.low b{color:#c8102e}.clk.low.on{background:#ffe3e3}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
-<header id="top"><h1 id="turn">Fourfold Chess</h1>
-<div id="right"><div id="score" aria-label="Pieces left"><span title="Coral pieces left"><i></i><b id="nC">8</b></span><span title="Ivory pieces left"><i></i><b id="nI">8</b></span></div><button id="menuB">Menu</button></div>
-<p id="say" aria-live="polite">Setting up the boards…</p></header>
+<header id="top"><h1 id="turn">Kingdom Chess</h1>
+<div id="right"><div id="score" aria-label="Pieces left"><span title="White pieces left"><i></i><b id="nW">20</b></span><span title="Black pieces left"><i></i><b id="nB">20</b></span></div><button id="menuB">Menu</button></div>
+<p id="say" aria-live="polite">Setting up the board…</p>
+<a id="upd" class="go" href="#" target="_blank" rel="noopener" hidden></a></header>
 <section id="bar" aria-label="Game controls">
 <div id="end" hidden><h2 id="endT"></h2><p id="endS"></p><div id="endb"><button id="back">Undo last</button><button id="again" class="go">Play again</button></div></div>
 <div id="tools"><button id="undo">Undo</button><button id="tip">Hint</button><button id="rulesB">Rules</button></div>
 <div id="lessonbar" hidden><button id="reset">Reset</button><button id="next">Next</button></div>
 </section>
 <div id="live" class="sr" aria-live="polite"></div>
+<div class="clk" id="clkTop" hidden><i></i><span></span><b>0:00</b></div><div class="clk" id="clkBot" hidden><i></i><span></span><b>0:00</b></div>
 
 <style>
-dialog{border:0;border-radius:26px;padding:22px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 20px 60px #0d073d80}
+dialog{border:0;border-radius:26px;padding:22px;background:var(--card);color:var(--ink);width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 20px 60px #0d073d80}
 dialog::backdrop{background:#1a145599}
-dialog h2{font-size:34px;line-height:1.02;font-weight:700;margin:0 0 6px}dialog h3{font-size:18px;margin:16px 0 6px}dialog p{margin:0 0 10px;color:var(--soft);font-weight:400;font-size:16px}
+dialog h2{font-size:34px;line-height:1.02;font-weight:700;margin:0 0 6px}dialog h3{font-size:19px;margin:18px 0 6px}dialog p{margin:0 0 10px;color:var(--soft);font-weight:400;font-size:16px}
 fieldset{border:0;margin:12px 0 0;padding:0}legend{padding:0 0 6px;font-weight:600;font-size:15px}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.seg.l4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .seg label{position:relative;cursor:pointer}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .seg span{display:grid;align-content:center;padding:9px 12px;min-height:48px;border-radius:14px;background:#f1edfc;font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 .seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#e9e2ff}.seg input:focus-visible+span{outline:3px solid #1d1747;outline-offset:2px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}#rulesM:has(+[hidden]){grid-column:1/-1}#play{width:100%;min-height:56px;font-size:20px;margin-top:16px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}#play{width:100%;min-height:56px;font-size:20px;margin-top:16px}#rulesM:has(+[hidden]){grid-column:1/-1}
+.sw{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.sw span{grid-auto-flow:column;justify-content:start;align-items:center;gap:8px}.sw i{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px #0002}
+.seg .full{grid-column:1/-1}.note{margin:8px 0 0!important}
+#tcs{display:grid;gap:8px}#tcs label{position:relative;display:inline-block;margin:0 6px 6px 0;cursor:pointer}#tcs input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#tcs span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:12px;background:#f1edfc;font-weight:600;white-space:nowrap}#tcs input:checked+span{background:var(--violet);color:#fff}#tcs input:focus-visible+span{outline:3px solid #1d1747;outline-offset:2px}
+.tcg small{display:block;font-size:13px;color:var(--soft);font-weight:500;margin:0 0 4px}.tcg div{display:flex;flex-wrap:wrap}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;font-weight:500}.chk input{width:22px;height:22px;accent-color:var(--violet);flex:none}
-ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-weight:400}li b{font-weight:600}
-.fold{display:block;width:100%;height:auto;margin:4px 0 8px}
+ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--soft)}li b{font-weight:600;color:var(--ink)}
+#guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#guide figure{margin:0;padding:8px;background:#f4f1fb;border-radius:14px}#guide svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto 6px;border-radius:6px}#guide img{display:block;width:64px;height:64px;margin:-4px auto 2px}
+#guide figcaption{font-size:14px;line-height:1.3;color:var(--soft);font-weight:400}#guide figcaption b{display:block;color:var(--ink);font-weight:600;font-size:16px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--soft);font-weight:400;margin:8px 0 0}
+.small{font-size:14px!important}
+#promo{width:min(360px,calc(100vw - 24px))}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:60px;display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 10px}#promo img{width:44px;height:44px;flex:none}
 </style>
-<dialog id="menu" aria-labelledby="mT"><h2 id="mT" tabindex="-1" autofocus style="outline:0">Fourfold Chess</h2>
-<p>Chess, folded into four dimensions. You play Coral.</p>
+<dialog id="menu" aria-labelledby="mT"><h2 id="mT" tabindex="-1" autofocus style="outline:0">Kingdom Chess</h2>
+<p>Chess with a Unicorn and a Dragon. You play White.</p>
 <button id="learn" class="go" style="width:100%">Learn in 1 minute</button>
-<fieldset><legend>Play against</legend><div class="seg l4">
+<fieldset><legend>Play against</legend><div class="seg">
 <label><input type="radio" name="foe" value="0" id="f0"><span>Easy</span></label><label><input type="radio" name="foe" value="1" id="f1"><span>Medium</span></label>
-<label><input type="radio" name="foe" value="2" id="f2"><span>Hard</span></label><label><input type="radio" name="foe" value="3" id="f3"><span>A friend here</span></label></div></fieldset>
-<fieldset><legend>Game size</legend><div class="seg">
-<label><input type="radio" name="size" value="0" id="s0"><span>Small<small>8 pieces each</small></span></label><label><input type="radio" name="size" value="1" id="s1"><span>Full<small>16 each, with pawns</small></span></label></div></fieldset>
+<label><input type="radio" name="foe" value="2" id="f2"><span>Hard</span></label><label><input type="radio" name="foe" value="3" id="f3"><span>Master</span></label>
+<label class="full"><input type="radio" name="foe" value="4" id="f4"><span>A friend on this device</span></label></div>
+<p class="small note" id="engineNote">Checking for the strong engine…</p></fieldset>
+<fieldset><legend>Clock</legend><div id="tcs"></div></fieldset>
+<fieldset><legend>Starting setup</legend><div class="seg">
+<label><input type="radio" name="setup" value="0" id="s0"><span>Classic<small>The same every game</small></span></label><label><input type="radio" name="setup" value="1" id="s1"><span>Shuffle<small>New back row every game</small></span></label></div></fieldset>
+<fieldset><legend>Board</legend><div class="seg"><label><input type="radio" name="view" value="3d" id="v3"><span>3D<small>Tilted, with shadows</small></span></label><label><input type="radio" name="view" value="2d" id="v2"><span>2D<small>Flat, seen from above</small></span></label></div></fieldset>
+<fieldset><legend>Theme</legend><div class="seg sw" id="themes"></div></fieldset>
 <div class="two"><label class="chk" for="sfx"><input type="checkbox" id="sfx">Sound</label><label class="chk" for="coach"><input type="checkbox" id="coach">Show risky squares</label></div>
 <button id="play" class="go">Start new game</button>
 <div class="two"><button id="rulesM">Rules</button><button id="resume">Keep playing</button></div></dialog>
 
-<dialog id="rules" aria-labelledby="rT"><h2 id="rT" tabindex="-1" autofocus style="outline:0">Rules</h2>
-<svg class="fold" viewBox="0 0 320 150" role="img" aria-label="Four boards in a square. A piece on one board can jump sideways or up to the same square on the next board.">
-<g id="foldg"></g></svg>
-<ul>
-<li><b>Move or jump.</b> Each turn, move one piece the chess way on its own board, or jump it to the same square on the board beside, above or below it.</li>
-<li><b>Capture</b> by landing on an enemy, whether you move or jump.</li>
-<li><b>Kings can’t jump.</b> Capture the enemy king to win. The king is the biggest piece, with a crown and cross, on a coloured square.</li>
-<li><b>No captures for 20 turns each?</b> The side with more pieces wins.</li></ul>
-<h3>How pieces move</h3>
-<ul><li><b>Rook</b> slides straight.</li><li><b>Bishop</b> slides diagonally.</li><li><b>Queen</b> slides both ways.</li><li><b>Knight</b> hops in an L: two squares, then one to the side.</li><li><b>King</b> takes one step in any direction.</li><li><b>Pawn</b> takes one step forward, back, left or right.</li></ul>
-<h3>Why four dimensions?</h3><p>It’s the 64 squares of a normal chessboard. Two directions lie on each board, the third goes from Land to Sky, and the fourth from Day to Night.</p>
+<dialog id="rules" aria-labelledby="rT"><h2 id="rT" tabindex="-1" autofocus style="outline:0">How to play</h2>
+<p>It’s chess on a wider board, 10 squares across, with two new pieces on each side: the Unicorn and the Dragon. Every normal chess rule applies, and White moves first.</p>
+<h3>Win by checkmate</h3>
+<p>Attack the enemy king so it can’t escape. When your own king is attacked, that’s check, and your next move must get it out of check.</p>
+<h3>The pieces</h3>
+<div id="guide"></div>
+<p class="key"><span>● slides or steps</span><span>○ jumps over pieces</span><span>✕ captures only</span></p>
+<p class="small">Tip: the Unicorn has a pink mane, and the Dragon has green wings. The Menu has a flat 2D board too.</p>
+<h3>Special moves</h3>
+<ul><li><b>Castling.</b> If the king and a rook haven’t moved, the squares between them are empty and the king isn’t passing through check, the king moves three squares toward the rook, and the rook jumps to its other side.</li>
+<li><b>Promotion.</b> A pawn that reaches the far side becomes a Queen, Dragon, Unicorn, Rook, Bishop or Knight. You choose.</li>
+<li><b>En passant.</b> If an enemy pawn moves two squares and lands beside your pawn, your pawn may capture it as if it had moved only one, on the very next move.</li></ul>
+<h3>Draws</h3>
+<ul><li>The player to move has no legal move but isn’t in check (stalemate).</li><li>The same position comes up three times.</li><li>50 moves each with no capture and no pawn move.</li><li>Neither side has enough pieces left to checkmate.</li></ul>
+<h3>Shuffle</h3>
+<p>Choose Shuffle in the menu to mix up the back row. Both sides get the same order, the rooks and king stay in place, and the bishops always stand on different colours.</p>
+<p class="small">The 10-wide board comes from Capablanca chess, a variant from the 1920s, where the two extra pieces are called the archbishop and the chancellor.</p>
 <button id="rulesX" class="go" style="width:100%">Got it</button></dialog>
 
-<script>{
-const r=(s=>()=>(s=s*16807%2147483647)/2147483647)(5);
-document.getElementById('stars').innerHTML=Array.from({length:70},()=>{const x=60+r()*40;return `<circle cx="${x}%" cy="${r()*100}%" r="${.7+r()*1.5}" fill="#fff" opacity="${(x-58)/60+.25}"/>`}).join('');
-const B=[['#a9dcfb','#5cabe3'],['#7d7be0','#4c48ac'],['#c5e07c','#82b548'],['#3f9a92','#246a70']];
-document.getElementById('foldg').innerHTML=B.map((c,i)=>{const X=90+(i%2)*76,Y=2+(i>>1)*76;return Array.from({length:16},(_,k)=>`<rect x="${X+(k%4)*16}" y="${Y+(k>>2)*16}" width="16" height="16" fill="${c[(k+(k>>2))%2]}"/>`).join('')}).join('')
-+'<g fill="none" stroke="#1d1747" stroke-width="2.5" stroke-linecap="round"><path d="M122 104Q154 84 188 103M180 103l8 0-2-8"/><path d="M113 100Q98 66 112 37M105 42l7-5 4 8"/></g><circle cx="114" cy="110" r="7" fill="#f4452c" stroke="#fff" stroke-width="2"/><g fill="none" stroke="#1d1747" stroke-width="2.5"><circle cx="198" cy="110" r="6"/><circle cx="114" cy="26" r="6"/></g>';
-}</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<dialog id="promo" aria-labelledby="pT"><h2 id="pT" style="font-size:26px">Your pawn made it!</h2><p>Choose what it becomes.</p>
+<form method="dialog"><button value="5" class="go" autofocus><img alt="">Queen</button><button value="8"><img alt="">Dragon</button><button value="7"><img alt="">Unicorn</button><button value="4"><img alt="">Rook</button><button value="3"><img alt="">Bishop</button><button value="2"><img alt="">Knight</button></form></dialog>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module">
-import('./src/game.js').catch(e=>{console.error(e);document.getElementById('say').textContent='The 3D board couldn’t load. Check your connection, or try another browser, then reload.'});
+import('./src/game.js').catch(e=>{console.error(e);document.getElementById('say').textContent='The 3D board couldn’t load. Try another browser, then reload.'});
 </script>
 </body></html>
