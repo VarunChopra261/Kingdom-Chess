@@ -1,8 +1,9 @@
 // Sculpts every models/*.sculta file with Sculta, then packs the meshes into src/meshes.js.
 // node tools/build-models.js
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
-const SLOT = { body: 1, trim: 2, dark: 3, glow: 4, rim: 5, rock: 6, jewel: 7 }, dir = new URL('../models/', import.meta.url).pathname, out = {};
+const SLOT = { body: 1, trim: 2, dark: 3, glow: 4, rim: 5, rock: 6, jewel: 7 }, dir = fileURLToPath(new URL('../models/', import.meta.url)), out = {};
 for (const file of readdirSync(dir).filter(f => f.endsWith('.sculta')).sort()) {
   const name = file.slice(0, -7), glb = dir + name + '.glb';
   execFileSync('npx', ['-y', 'sculta-3d@0.4.7', 'eval', '--scene', '--out', glb, dir + file], { stdio: ['ignore', 'ignore', 'inherit'] });
