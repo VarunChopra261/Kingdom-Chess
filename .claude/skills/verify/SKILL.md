@@ -1,0 +1,21 @@
+---
+name: verify
+description: Play Fourfold Chess in a real browser to check a change works, on a phone-sized screen and a desktop one. Use after any change to src/, index.html or models/, before saying the work is done.
+---
+
+# Verify a change by playing
+
+Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr.net (three.js) and, optionally, Playwright with Chromium.
+
+1. Run `bash scripts/check.sh`. Stop and fix anything it lists.
+2. Start the game: `npx -y serve -l 5173 .` and open http://localhost:5173. There's no test data to seed: the menu opens on a new game. The game is saved in localStorage under `fourfold-chess-v1`, so clear it to start fresh.
+3. In a 375×667 touch viewport, and again at 1280×720:
+   - Tap **Learn in 1 minute** and finish all four lessons.
+   - Start a **Full** game against **Easy** and play three turns by tapping, then one by dragging a piece.
+   - Use the arrow keys and Enter to make one move on desktop.
+   - Press **Undo** and **Hint**, then reload and check the game is still there.
+4. Check every square can be tapped. `window.FF` is exposed for this. In the browser console:
+   `[...Array(64).keys()].filter(s => { const [x, y] = FF.view.screen(s); return FF.view.pick(x, y) !== s })`
+   This must print `[]` on both screen sizes, both at the start and with a full board.
+5. Try one failing case on purpose: move a piece so your king can be captured. The game must warn you and ask for a second tap.
+6. Show the evidence: the console output, and screenshots of the phone and desktop views, including whatever the change affected. If the browser shows an error, the change is not done.

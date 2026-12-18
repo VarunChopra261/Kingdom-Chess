@@ -30,6 +30,7 @@ Rooks, bishops, queens, knights and kings move as in chess. Pawns take one step 
 ```sh
 npm start     # serves the folder, then open the address it prints
 npm test      # rule and computer-player tests
+bash scripts/check.sh   # every check CI runs
 ```
 
 There is no build step. The page needs a web server because it uses JavaScript modules, and it loads three.js and the Fredoka font from the web.
@@ -46,6 +47,8 @@ There is no build step. The page needs a web server because it uses JavaScript m
 | `models/*.sculta` | Source for every piece, island and prop |
 | `src/meshes.js` | Generated from the models by `npm run models` |
 | `tools/selfplay.js` | Plays the computer against itself to check balance |
+| `scripts/check.sh` | Every fast check; CI and the Claude Code stop hook run it |
+| `CLAUDE.md`, `.claude/`, `REVIEW.md` | Instructions, safety rules, a stop hook and a verify skill for Claude Code |
 
 The models are sculpted with [Sculta](https://github.com/wrong-nebula/sculta).
 
