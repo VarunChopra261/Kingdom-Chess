@@ -35,7 +35,7 @@
   "build": {
     "appId": "com.varunchopra.fourfoldchess",
     "productName": "Fourfold Chess",
-    "copyright": "Copyright © 2026 Varun Chopra",
+    "copyright": "Copyright \u00a9 2026 Varun Chopra",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -59,8 +59,7 @@
         {
           "target": "nsis",
           "arch": [
-            "x64",
-            "arm64"
+            "x64"
           ]
         }
       ],
