@@ -1,10 +1,10 @@
-# Fourfold Chess
+# Kingdom Chess
 
-A 4D chess game for all ages. The 64 squares of a chessboard are folded into four small 3D boards, floating in a sky that is half day and half night. Pieces move as they do in chess, or jump to the same square on the board next door. That jump is the one big new idea, and a one-minute tutorial teaches it.
+Chess on a wider board, with two new pieces: the **Unicorn** and the **Dragon**. Every normal chess rule stays, so anyone who knows chess can play at once, and newcomers learn from a one-minute tutorial, a picture guide to every piece, and hints.
 
-Play the computer at three levels, or a friend on the same device. It runs in the browser on phones, tablets and computers, with nothing to install for players.
+Play the computer at three levels, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
 
-![Four small boards floating in a sky that is half day and half night](docs/screenshot.png)
+![A 3D chessboard, 10 squares across, floating on an island in a blue sky](docs/screenshot.png)
 
 ## Download
 
@@ -12,31 +12,41 @@ Get the newest version from the [Releases page](../../releases/latest).
 
 | Device | File | First launch |
 | --- | --- | --- |
-| Windows 10 or 11 | `…-windows-setup.exe` | If Windows says it protected your PC, choose **More info**, then **Run anyway**. |
-| Mac | `…-mac.dmg` | Drag the app to Applications. If the Mac won't open it, go to **System Settings › Privacy & Security** and choose **Open Anyway**. |
+| Windows 10 or 11 | `kingdom-chess-…-windows-setup.exe` | If Windows says it protected your PC, choose **More info**, then **Run anyway**. |
+| Mac | `kingdom-chess-…-mac.dmg` | Drag the app to Applications. If the Mac won't open it, go to **System Settings › Privacy & Security** and choose **Open Anyway**. |
 | Linux | `.AppImage` or `.deb` | Make the AppImage executable and run it, or install the `.deb`. |
-| Android 6 or newer | `…-android.apk` | Open the file and allow your browser to install apps when asked. |
+| Android 6 or newer | `kingdom-chess-…-android.apk` | Open the file and allow your browser to install apps when asked. |
 
 The warnings appear because the apps aren't signed by Microsoft or Apple, which needs paid developer accounts. Windows and Linux apps update themselves. On a Mac or Android, the game shows a **Get version …** button when a newer one is out, which works once this repository is public. iPhone isn't supported yet, because installing apps there needs a paid Apple developer account.
 
 ## Rules
 
-A normal chessboard's 64 squares become four 4×4 boards: **Day Land, Night Land, Day Sky, Night Sky**. Two directions lie on each board, the third goes from Land to Sky, and the fourth from Day to Night.
+It's chess on a board 10 squares across and 8 deep, so each side has 20 pieces. White moves first, and you win by checkmate.
 
-1. **Move or jump.** Each turn, move one piece the chess way on its own board, or jump it to the *same square* on the board beside, above or below it.
-2. **Capture** by landing on an enemy, whether you move or jump.
-3. **Kings can't jump.** Capture the enemy king to win.
-4. **No captures for 20 turns each?** The side with more pieces wins. Equal numbers is a draw.
+| Piece | Moves |
+| --- | --- |
+| King, Queen, Rook, Bishop, Knight, Pawn | As in normal chess |
+| **Unicorn** | Slides diagonally like a bishop, or jumps like a knight |
+| **Dragon** | Slides straight like a rook, or jumps like a knight |
 
-Rooks, bishops, queens, knights and kings move as in chess. Pawns take one step forward, back, left or right, and capture the same way.
+The classic back row is R N U B Q K B D N R. All the usual rules apply:
+
+- **Castling:** the king moves three squares toward the rook, and the rook jumps to its other side.
+- **Promotion:** a pawn that reaches the far side can become a Queen, Dragon, Unicorn, Rook, Bishop or Knight.
+- **En passant** works as in normal chess.
+- **Draws:** stalemate, three repetitions of a position, 50 moves each without a capture or pawn move, or too few pieces to checkmate.
+
+**Shuffle** mixes up the back row for variety. Both sides get the same order, the rooks and king stay put, and the bishops always stand on different colours.
+
+The board and the two extra pieces come from Capablanca chess, a variant from the 1920s, where they're called the archbishop and the chancellor.
 
 ## Features
 
-- One-minute tutorial, hints, undo, and markers for risky squares
+- Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
+- One-minute tutorial, hints and undo
 - Computer opponent at three levels, or two players on one device
-- Small game (8 pieces each) or full game (16 each)
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint
-- Your game is saved in the browser
+- Your game is saved, so you can close it and come back
 
 ## Run it
 
@@ -55,14 +65,14 @@ The web game has no build step. It needs a web server because it uses JavaScript
 
 | Path | What it does |
 | --- | --- |
-| `src/rules.js` | Board, moves and results, with no drawing code |
+| `src/rules.js` | Chess rules for any board size, with no drawing code |
 | `src/ai.js`, `src/worker.js` | Computer player: alpha-beta search in a web worker |
-| `src/scene.js` | 3D boards, pieces, markers and animation (three.js) |
+| `src/scene.js` | 3D board, pieces, markers and animation (three.js) |
 | `src/game.js` | Turns, controls, tutorial and menus |
 | `src/sound.js` | Sounds made in code |
 | `models/*.sculta` | Source for every piece, island and prop |
 | `src/meshes.js` | Generated from the models by `npm run models` |
-| `tools/selfplay.js` | Plays the computer against itself to check balance |
+| `tools/selfplay.js` | Plays the computer against itself to check that games finish fairly |
 | `apps/desktop/main.cjs` | Desktop app (Electron); installer settings are under `build` in `package.json` |
 | `android/` | Android app (Capacitor) |
 | `tools/build-www.js` | Copies the game into `www/` for both apps |
@@ -73,13 +83,8 @@ The web game has no build step. It needs a web server because it uses JavaScript
 
 The models are sculpted with [Sculta](https://github.com/wrong-nebula/sculta).
 
-## Balance
+## Testing
 
-The king rule came from testing. When kings could jump, most computer-against-computer games had no winner. With kings held to one board, 80 games of each size at search depth 2 gave:
+`npm test` checks the move generator against published perft counts, which count every possible sequence of moves a few turns deep. It matches ordinary chess on five standard test positions, and Capablanca chess from the starting position. That covers castling, en passant, promotion and pins.
 
-| Game | First player won | Second player won | Draws |
-| --- | --- | --- | --- |
-| Small | 33 | 32 | 15 |
-| Full | 41 | 32 | 7 |
-
-Run `npm run selfplay` to repeat it. Results vary a little because the computer adds some randomness.
+`npm run selfplay` plays the computer against itself to check that games finish and that neither colour wins far more often.

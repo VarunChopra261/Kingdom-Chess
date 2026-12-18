@@ -1,9 +1,12 @@
-# Fourfold Chess
+# Kingdom Chess
+
+Chess on a 10 by 8 board with two extra pieces, the Unicorn (bishop or knight) and the Dragon (rook or knight). Every normal chess rule applies.
 
 Test command: `npm test`. Full check, the same one CI runs: `bash scripts/check.sh`.
 
 - `src/meshes.js` is generated. Change the `models/*.sculta` file, then run `npm run models`, because hand edits are lost on the next build.
-- After any change to `src/rules.js` or `src/ai.js`, run `npm run selfplay` and compare with the table in README.md. Kings can't jump because, when they could, most games ended in a draw.
+- `src/rules.js` builds the rules for any board size, and the tests check it against published perft counts for ordinary 8 by 8 chess. Keep it generic, because those counts are the only proof that castling, en passant and promotion are right.
+- After any change to `src/ai.js`, run `npm run selfplay` to check that games still finish and neither colour wins far more often.
 - There is no bundler: the browser loads `src/*.js` as plain modules. three.js and the font are copied into `vendor/` so the apps work offline; to upgrade three, change `package.json`, then copy `node_modules/three/build/three.module.min.js` over the vendored one.
 - The desktop (Electron, `apps/desktop/`) and Android (Capacitor, `android/`) apps both show a copy of the game that `tools/build-www.js` puts in `www/`. Never edit `www/`.
 - Every push to `main` that touches the game runs `.github/workflows/release.yml`, which publishes a new release that installed apps update to. Version numbers come from the run number, so never set them by hand.

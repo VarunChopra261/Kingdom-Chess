@@ -121,7 +121,7 @@ jobs:
           npx cap sync android
           cd android
           ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName="$VERSION"
-          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk "../dist/fourfold-chess-$VERSION-android.apk"
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk "../dist/kingdom-chess-$VERSION-android.apk"
       - if: steps.key.outputs.ready == '1'
         uses: actions/upload-artifact@v4
         with:
@@ -153,13 +153,13 @@ jobs:
             echo
             echo "| Device | File |"
             echo "| --- | --- |"
-            echo "| Windows | \`fourfold-chess-$VERSION-windows-setup.exe\` |"
-            echo "| Mac | \`fourfold-chess-$VERSION-mac.dmg\` |"
+            echo "| Windows | \`kingdom-chess-$VERSION-windows-setup.exe\` |"
+            echo "| Mac | \`kingdom-chess-$VERSION-mac.dmg\` |"
             echo "| Linux | \`.AppImage\` (any Linux) or \`.deb\` (Ubuntu, Debian) |"
-            if ls out/*.apk >/dev/null 2>&1; then echo "| Android | \`fourfold-chess-$VERSION-android.apk\` |"; fi
+            if ls out/*.apk >/dev/null 2>&1; then echo "| Android | \`kingdom-chess-$VERSION-android.apk\` |"; fi
             echo
             echo "Windows and Linux apps update themselves. On a Mac or Android, the game shows a button when a new version is out."
             echo "The apps aren't signed by Apple or Microsoft yet, so the first launch shows a warning. See the README for the one-time steps."
             if [ "$ANDROID" != "success" ] || ! ls out/*.apk >/dev/null 2>&1; then echo; echo "_No Android app in this release._"; fi
           } > notes.md
-          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fourfold Chess $VERSION" --notes-file notes.md --latest
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kingdom Chess $VERSION" --notes-file notes.md --latest

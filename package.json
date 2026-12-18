@@ -1,9 +1,9 @@
 {
-  "name": "fourfold-chess",
+  "name": "kingdom-chess",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A 4D chess game for all ages: 64 squares folded into four small 3D boards. Move as in chess, or jump to the same square next door.",
+  "description": "Chess on a 10 by 8 board with two new pieces, the Unicorn and the Dragon, for all ages.",
   "scripts": {
     "start": "npx -y serve .",
     "test": "node --test",
@@ -24,7 +24,7 @@
     "electron-builder": "^25.1.8",
     "three": "0.170.0"
   },
-  "productName": "Fourfold Chess",
+  "productName": "Kingdom Chess",
   "main": "apps/desktop/main.cjs",
   "author": "Varun Chopra",
   "homepage": "https://github.com/VarunChopra261/fourfold-chess",
@@ -34,7 +34,7 @@
   },
   "build": {
     "appId": "com.varunchopra.fourfoldchess",
-    "productName": "Fourfold Chess",
+    "productName": "Kingdom Chess",
     "copyright": "Copyright \u00a9 2026 Varun Chopra",
     "directories": {
       "output": "dist",
@@ -63,7 +63,7 @@
           ]
         }
       ],
-      "artifactName": "fourfold-chess-${version}-windows-setup.${ext}"
+      "artifactName": "kingdom-chess-${version}-windows-setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -71,7 +71,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Fourfold Chess",
+      "shortcutName": "Kingdom Chess",
       "runAfterFinish": true
     },
     "mac": {
@@ -84,11 +84,11 @@
         }
       ],
       "category": "public.app-category.board-games",
-      "artifactName": "fourfold-chess-${version}-mac.${ext}",
+      "artifactName": "kingdom-chess-${version}-mac.${ext}",
       "identity": null
     },
     "dmg": {
-      "title": "Fourfold Chess ${version}"
+      "title": "Kingdom Chess ${version}"
     },
     "linux": {
       "target": [
@@ -96,12 +96,12 @@
         "deb"
       ],
       "category": "Game",
-      "artifactName": "fourfold-chess-${version}-linux-${arch}.${ext}",
-      "synopsis": "Four-dimensional chess for all ages",
+      "artifactName": "kingdom-chess-${version}-linux-${arch}.${ext}",
+      "synopsis": "Chess with a Unicorn and a Dragon",
       "maintainer": "Varun Chopra <varunchopra261@users.noreply.github.com>"
     },
     "deb": {
-      "packageName": "fourfold-chess"
+      "packageName": "kingdom-chess"
     }
   },
   "dependencies": {

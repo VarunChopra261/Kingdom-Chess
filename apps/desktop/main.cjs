@@ -21,7 +21,7 @@ app.whenReady().then(() => {
   });
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 360, minHeight: 560, backgroundColor: '#6b7fd6', title: 'Fourfold Chess', show: false,
+    width: 1280, height: 800, minWidth: 360, minHeight: 560, backgroundColor: '#6b7fd6', title: 'Kingdom Chess', show: false,
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

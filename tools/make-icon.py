@@ -13,12 +13,12 @@ S = 1024; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); x = cairo.Context(s
 def tile(r, m):
     x.new_path(); x.arc(m + r, m + r, r, 3.1416, 4.7124); x.arc(S - m - r, m + r, r, 4.7124, 6.2832); x.arc(S - m - r, S - m - r, r, 0, 1.5708); x.arc(m + r, S - m - r, r, 1.5708, 3.1416); x.close_path()
 tile(200, 40); x.save(); x.clip()
-gr = cairo.LinearGradient(0, 0, S, 0)
-for o, c in [(0, '#8ed6ff'), (.38, '#8ed6ff'), (.5, '#f9bdb0'), (.62, '#3d3296'), (1, '#1c1a57')]: gr.add_color_stop_rgb(o, *[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+gr = cairo.LinearGradient(0, 0, 0, S)
+for o, c in [(0, '#4b2fc4'), (1, '#1c1a57')]: gr.add_color_stop_rgb(o, *[int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
 x.set_source(gr); x.paint()
 import random; random.seed(4)
-for _ in range(40):
-    px = random.uniform(.62, .97) * S; x.arc(px, random.uniform(.06, .94) * S, random.uniform(2, 5), 0, 6.3); x.set_source_rgba(1, 1, 1, .8); x.fill()
+for _ in range(46):
+    px = random.uniform(.05, .95) * S; x.arc(px, random.uniform(.06, .94) * S, random.uniform(2, 5), 0, 6.3); x.set_source_rgba(1, 1, 1, .8); x.fill()
 x.set_source_rgba(.11, .09, .28, .28); x.save(); x.translate(S / 2, S * .865); x.scale(1, .22); x.arc(0, 0, S * .25, 0, 6.3); x.restore(); x.fill()
 k = cairo.ImageSurface.create_from_png(io.BytesIO(king)); x.set_source_surface(k, 0, 0); x.paint(); x.restore()
 s.write_to_png(root + '/build/icon.png'); print('wrote build/icon.png')
