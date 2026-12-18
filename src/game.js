@@ -3,14 +3,17 @@ import { game as E, NAMES, HOW, P, N, B, R, Q, K, U, D, from, to, flag, promo, C
 import { choose } from './ai.js';
 import { makeScene } from './scene.js';
 import { sound, setSound } from './sound.js';
+import { THEMES, theme } from './themes.js';
 
 const $ = id => document.getElementById(id), KEY = 'kingdom-chess-v1', { W, H, S } = E;
 const SIDE = { 1: 'White', '-1': 'Black' };
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } } };
 const saved = store.get();
-const opt = { foe: 0, shuffle: false, sound: true, coach: true, ...saved.opt }; // foe: 0-2 computer level, 3 a friend on this device
+const opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', theme: 'meadow', ...saved.opt }; // foe: 0-2 computer level, 3 a friend on this device
 
 const view = makeScene($('board'));
+// Board look: 3D or 2D, and the colour theme. Both apply at once and are remembered.
+function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; layout(); }
 let g = E.newGame(), past = [], picked = -1, targets = [], last = null, hint = null, cursor = -1, busy = false, over = null, lesson = -1, epoch = 0;
 const human = () => lesson >= 0 || opt.foe === 3 || g.turn === 1;
 const pieceName = p => NAMES[Math.abs(p)];
@@ -87,7 +90,8 @@ function tap(s) {
 
 // A pawn reaching the far side asks which piece it becomes.
 const promoDialog = $('promo');
-function askPromotion() {
+function askPromotion(side) {
+  for (const b of promoDialog.querySelectorAll('button[value]')) b.querySelector('img').src = view.iconURL(+b.value * side);
   return new Promise(done => {
     const close = () => { promoDialog.removeEventListener('close', close); done(+promoDialog.returnValue || 0); };
     promoDialog.returnValue = ''; promoDialog.addEventListener('close', close); promoDialog.showModal();
@@ -97,7 +101,7 @@ async function attempt(f, t) {
   const options = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
   let m = options[0];
   if (options.length > 1) {
-    busy = true; const p = await askPromotion(); busy = false;
+    busy = true; const p = await askPromotion(g.turn); busy = false;
     m = options.find(x => promo(x) === p);
     if (!m) { view.lift(f); return refresh('The pawn stays put. Tap a square to try again.'); }
   }
@@ -166,41 +170,49 @@ async function help() {
 const sync = () => {
   for (const r of document.querySelectorAll('[name=foe]')) r.checked = +r.value === opt.foe;
   for (const r of document.querySelectorAll('[name=setup]')) r.checked = !!+r.value === opt.shuffle;
+  for (const r of document.querySelectorAll('[name=view]')) r.checked = r.value === opt.view;
+  for (const r of document.querySelectorAll('[name=theme]')) r.checked = r.value === opt.theme;
   $('sfx').checked = opt.sound; $('coach').checked = opt.coach; setSound(opt.sound);
 };
 let resumable = false;
-const menu = $('menu'), openMenu = () => { sync(); $('resume').hidden = lesson < 0 && !resumable && (!past.length || !!over); menu.showModal(); };
+const menu = $('menu'), openMenu = () => { sync(); $('resume').hidden = lesson < 0 && !!over; menu.showModal(); };
 $('menuB').onclick = openMenu;
+$('themes').innerHTML = THEMES.map(t => `<label title="${t.name}"><input type="radio" name="theme" value="${t.id}"><span><i style="background:linear-gradient(135deg,${t.light} 50%,${t.dark} 50%)"></i>${t.name}</span></label>`).join('');
+menu.addEventListener('change', e => { if (e.target.name === 'view' || e.target.name === 'theme') { opt[e.target.name] = e.target.value; look(); store.set({ ...store.get(), opt }); } });
 menu.addEventListener('close', () => { opt.sound = $('sfx').checked; opt.coach = $('coach').checked; setSound(opt.sound); store.set({ ...store.get(), opt }); if (lesson < 0) refresh(); });
 $('play').onclick = () => { opt.foe = +document.querySelector('[name=foe]:checked').value; opt.shuffle = !!+document.querySelector('[name=setup]:checked').value; opt.sound = $('sfx').checked; opt.coach = $('coach').checked; menu.close(); start(); };
 $('resume').onclick = () => menu.close();
 $('learn').onclick = () => { menu.close(); startLesson(0); };
-$('rulesB').onclick = () => $('rules').showModal(); $('rulesM').onclick = () => $('rules').showModal(); $('rulesX').onclick = () => $('rules').close();
+$('rulesB').onclick = showRules; $('rulesM').onclick = showRules; $('rulesX').onclick = () => $('rules').close();
 $('undo').onclick = undo; $('tip').onclick = help; $('again').onclick = () => { start(); }; $('back').onclick = undo;
 $('reset').onclick = () => { $('next').classList.remove('go'); startLesson(lesson); };
 $('next').onclick = () => { $('next').classList.remove('go'); if (lesson + 1 < LESSONS.length) startLesson(lesson + 1); else { start(); openMenu(); } };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d !== promoDialog) d.close(); });
 for (const b of promoDialog.querySelectorAll('button[value]')) b.onclick = () => promoDialog.close(b.value);
 
-// The piece guide in the rules: each piece in the middle of a small board, with where it can go.
-{
-  const C = 7, c = 3, Z = 16, dots = [], ring = [], xs = [];
+// The piece guide in the rules: each piece's picture, then a small board showing where it can go.
+const LOOK = ['', 'The smallest piece.', 'A plain horse head.', 'A tall pointed hat with a slit.', 'A castle tower.', 'A crown ringed with pearls.', 'The biggest piece, with a cross on its crown.',
+  'A horse with a gold horn and a pink mane.', 'A tower with green wings and horns.'];
+function guide() {
+  const C = 7, c = 3, Z = 16;
   const card = (p, dots, rings, xs) => {
-    const cells = Array.from({ length: C * C }, (_, i) => `<rect x="${(i % C) * Z}" y="${((i / C) | 0) * Z}" width="${Z}" height="${Z}" fill="${(i % C + ((i / C) | 0)) % 2 ? '#769656' : '#eeeed2'}"/>`).join('');
+    const cells = Array.from({ length: C * C }, (_, i) => `<rect x="${(i % C) * Z}" y="${((i / C) | 0) * Z}" width="${Z}" height="${Z}" fill="${(i % C + ((i / C) | 0)) % 2 ? theme(opt.theme).dark : theme(opt.theme).light}"/>`).join('');
     const at = ([x, y], s) => s.replace(/X/g, x * Z + Z / 2).replace(/Y/g, y * Z + Z / 2);
-    return `<figure><svg viewBox="0 0 ${C * Z} ${C * Z}" role="img" aria-label="Where the ${NAMES[p]} can go">${cells}`
+    return `<figure><img src="${view.iconURL(p)}" alt=""><svg viewBox="0 0 ${C * Z} ${C * Z}" role="img" aria-label="Where the ${NAMES[p]} can go">${cells}`
       + dots.map(d => at(d, '<circle cx="X" cy="Y" r="4" fill="#1d1747"/>')).join('')
-      + rings.map(d => at(d, '<circle cx="X" cy="Y" r="4.5" fill="none" stroke="#0b7fb3" stroke-width="2.5"/>')).join('')
+      + rings.map(d => at(d, '<circle cx="X" cy="Y" r="4.5" fill="none" stroke="#0b6fa3" stroke-width="2.5"/>')).join('')
       + xs.map(d => at(d, '<path d="M X Y m-4 -4l8 8m0 -8l-8 8" stroke="#d11a3c" stroke-width="2.5"/>')).join('')
-      + at([c, c], `<circle cx="X" cy="Y" r="6.5" fill="#f6eedd" stroke="#d4a12c" stroke-width="2.5"/>`) + `</svg><figcaption><b>${NAMES[p]}</b> ${HOW[p]}.</figcaption></figure>`;
+      + `<image href="${view.iconURL(p)}" x="${c * Z - 4}" y="${c * Z - 6}" width="${Z + 8}" height="${Z + 8}"/></svg><figcaption><b>${NAMES[p]}</b> ${LOOK[p]} It ${HOW[p]}.</figcaption></figure>`;
   };
   const ray = dirs => dirs.flatMap(([a, b]) => Array.from({ length: c }, (_, i) => [c + a * (i + 1), c - b * (i + 1)]));
   const OR = [[1, 0], [-1, 0], [0, 1], [0, -1]], DI = [[1, 1], [1, -1], [-1, 1], [-1, -1]], KN = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]].map(([a, b]) => [c + a, c - b]);
   $('guide').innerHTML = [
+    card(U, ray(DI), KN, []), card(D, ray(OR), KN, []),
     card(K, [...OR, ...DI].map(([a, b]) => [c + a, c - b]), [], []), card(Q, ray([...OR, ...DI]), [], []), card(R, ray(OR), [], []), card(B, ray(DI), [], []),
-    card(N, [], KN, []), card(P, [[c, c - 1], [c, c - 2]], [], [[c - 1, c - 1], [c + 1, c - 1]]), card(U, ray(DI), KN, []), card(D, ray(OR), KN, []),
+    card(N, [], KN, []), card(P, [[c, c - 1], [c, c - 2]], [], [[c - 1, c - 1], [c + 1, c - 1]]),
   ].join('');
 }
+function showRules() { guide(); $('rules').showModal(); }
 
 // ---------- touch, mouse, keyboard ----------
 const cv = $('board'); let down = null;
@@ -269,7 +281,7 @@ async function updates() {
 updates();
 
 // ---------- boot: pick up where this player left off ----------
-sync();
+sync(); look();
 if (saved.game?.b?.length === S) {
   resumable = true; g = { ...saved.game, b: Int8Array.from(saved.game.b) }; view.setBoard(g.b);
   refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer();

@@ -68,14 +68,15 @@ fieldset{border:0;margin:12px 0 0;padding:0}legend{padding:0 0 6px;font-weight:6
 .seg span{display:grid;align-content:center;padding:9px 12px;min-height:48px;border-radius:14px;background:#f1edfc;font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 .seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#e9e2ff}.seg input:focus-visible+span{outline:3px solid #1d1747;outline-offset:2px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}#play{width:100%;min-height:56px;font-size:20px;margin-top:16px}#rulesM:has(+[hidden]){grid-column:1/-1}
+.sw{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.sw span{grid-auto-flow:column;justify-content:start;align-items:center;gap:8px}.sw i{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px #0002}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;font-weight:500}.chk input{width:22px;height:22px;accent-color:var(--violet);flex:none}
 ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--soft)}li b{font-weight:600;color:var(--ink)}
 #guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#guide figure{margin:0;padding:8px;background:#f4f1fb;border-radius:14px}#guide svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto 6px;border-radius:6px}
+#guide figure{margin:0;padding:8px;background:#f4f1fb;border-radius:14px}#guide svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto 6px;border-radius:6px}#guide img{display:block;width:64px;height:64px;margin:-4px auto 2px}
 #guide figcaption{font-size:14px;line-height:1.3;color:var(--soft);font-weight:400}#guide figcaption b{display:block;color:var(--ink);font-weight:600;font-size:16px}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--soft);font-weight:400;margin:8px 0 0}
 .small{font-size:14px!important}
-#promo{width:min(360px,calc(100vw - 24px))}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:52px}
+#promo{width:min(360px,calc(100vw - 24px))}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:60px;display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 10px}#promo img{width:44px;height:44px;flex:none}
 </style>
 <dialog id="menu" aria-labelledby="mT"><h2 id="mT" tabindex="-1" autofocus style="outline:0">Kingdom Chess</h2>
 <p>Chess with a Unicorn and a Dragon. You play White.</p>
@@ -85,6 +86,8 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <label><input type="radio" name="foe" value="2" id="f2"><span>Hard</span></label><label><input type="radio" name="foe" value="3" id="f3"><span>A friend here</span></label></div></fieldset>
 <fieldset><legend>Starting setup</legend><div class="seg">
 <label><input type="radio" name="setup" value="0" id="s0"><span>Classic<small>The same every game</small></span></label><label><input type="radio" name="setup" value="1" id="s1"><span>Shuffle<small>New back row every game</small></span></label></div></fieldset>
+<fieldset><legend>Board</legend><div class="seg"><label><input type="radio" name="view" value="3d" id="v3"><span>3D<small>Tilted, with shadows</small></span></label><label><input type="radio" name="view" value="2d" id="v2"><span>2D<small>Flat, seen from above</small></span></label></div></fieldset>
+<fieldset><legend>Theme</legend><div class="seg sw" id="themes"></div></fieldset>
 <div class="two"><label class="chk" for="sfx"><input type="checkbox" id="sfx">Sound</label><label class="chk" for="coach"><input type="checkbox" id="coach">Show risky squares</label></div>
 <button id="play" class="go">Start new game</button>
 <div class="two"><button id="rulesM">Rules</button><button id="resume">Keep playing</button></div></dialog>
@@ -96,6 +99,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <h3>The pieces</h3>
 <div id="guide"></div>
 <p class="key"><span>● slides or steps</span><span>○ jumps over pieces</span><span>✕ captures only</span></p>
+<p class="small">Tip: the Unicorn has a pink mane, and the Dragon has green wings. The Menu has a flat 2D board too.</p>
 <h3>Special moves</h3>
 <ul><li><b>Castling.</b> If the king and a rook haven’t moved, the squares between them are empty and the king isn’t passing through check, the king moves three squares toward the rook, and the rook jumps to its other side.</li>
 <li><b>Promotion.</b> A pawn that reaches the far side becomes a Queen, Dragon, Unicorn, Rook, Bishop or Knight. You choose.</li>
@@ -108,7 +112,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <button id="rulesX" class="go" style="width:100%">Got it</button></dialog>
 
 <dialog id="promo" aria-labelledby="pT"><h2 id="pT" style="font-size:26px">Your pawn made it!</h2><p>Choose what it becomes.</p>
-<form method="dialog"><button value="5" class="go" autofocus>Queen</button><button value="8">Dragon</button><button value="7">Unicorn</button><button value="4">Rook</button><button value="3">Bishop</button><button value="2">Knight</button></form></dialog>
+<form method="dialog"><button value="5" class="go" autofocus><img alt="">Queen</button><button value="8"><img alt="">Dragon</button><button value="7"><img alt="">Unicorn</button><button value="4"><img alt="">Rook</button><button value="3"><img alt="">Bishop</button><button value="2"><img alt="">Knight</button></form></dialog>
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module">

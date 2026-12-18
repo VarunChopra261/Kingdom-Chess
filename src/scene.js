@@ -1,22 +1,25 @@
-// The 3D board: one floating island, the pieces, move markers and animation.
+// The board: one floating island, the pieces, move markers and animation, seen in 3D or flat from above (2D).
 import * as THREE from 'three';
 import MESHES from './meshes.js';
-import { game as E, NAMES, K } from './rules.js';
+import { game as E, NAMES, N, K, U, D } from './rules.js';
+import { theme as themeOf } from './themes.js';
 
 const { W, H, S } = E, still = matchMedia('(prefers-reduced-motion: reduce)');
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 const lin = h => new THREE.Color(h);
-// Colour slots set in the Sculta files: 1 body, 2 trim, 3 dark, 4 glow, 5 rim, 6 rock, 7 jewel
+// Colour slots set in the Sculta files: 1 body, 2 trim, 3 dark, 4 glow, 5 rim, 6 rock, 7 jewel.
+// Other colours (the Unicorn's pink, the Dragon's green) are the same for both sides.
 const PAINT = {
-  white: { 1: lin('#f6eedd'), 2: lin('#d4a12c'), 3: lin('#3a2a1a'), 4: lin('#e9b730'), 7: lin('#2f6bff') },
-  black: { 1: lin('#2b2d46'), 2: lin('#c3cdea'), 3: lin('#0d0e1a'), 4: lin('#ffd23f'), 7: lin('#ff4f8b') },
+  white: { 1: lin('#fbf5e8'), 2: lin('#d4a12c'), 3: lin('#2a1d12'), 4: lin('#e9b730'), 7: lin('#2f6bff') },
+  black: { 1: lin('#383c62'), 2: lin('#c3cdea'), 3: lin('#0d0e1a'), 4: lin('#ffd23f'), 7: lin('#ff4f8b') },
 };
 export const place = s => new THREE.Vector3(s % W - (W - 1) / 2, 0, (H - 1) / 2 - ((s / W) | 0));
-const size = p => Math.abs(p) === K ? 1.2 : 1.1; // kings are drawn larger so everyone can spot them
-const facing = p => p > 0 ? Math.PI - .55 : -.55; // horse heads turn so their profile faces the camera
+const size = p => Math.abs(p) === K ? 1.24 : 1.18;
+// Which way each piece faces. Horse heads turn their profile to the camera; the Dragon faces the opponent, wings spread.
+const facing = p => { const a = Math.abs(p); return a === D ? (p > 0 ? Math.PI / 2 : -Math.PI / 2) : a === N || a === U ? (p > 0 ? Math.PI - .55 : -.55) : 0; };
 
 function geometry(name, paint) {
-  const m = MESHES[name], g = new THREE.BufferGeometry(), p = Float32Array.from(new Int16Array(bytes(m.p)), v => v / 8000), c = new Uint8Array(bytes(m.c)), col = new Float32Array(p.length);
+  const m = MESHES[name], g = new THREE.BufferGeometry(), p = Float32Array.from(new Int16Array(bytes(m.p)), v => v / m.s), c = new Uint8Array(bytes(m.c)), col = new Float32Array(p.length);
   for (let i = 0; i < p.length / 3; i++) {
     const k = paint?.[c[i * 4 + 3]];
     for (let j = 0; j < 3; j++) col[i * 3 + j] = k ? [k.r, k.g, k.b][j] : (c[i * 4 + j] / 255) ** 2;
@@ -26,39 +29,114 @@ function geometry(name, paint) {
   return g;
 }
 
+// A dark outline a fixed number of pixels wide, drawn behind each piece, so pieces stand out from any square.
+function outline(color, width) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: lin(color) }, uWidth: { value: width }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: `uniform float uWidth; uniform vec2 uRes;
+      void main() {
+        vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 n = projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0);
+        c.xy += normalize(n.xy + 1e-6) * uWidth / uRes * 2.0 * c.w;
+        gl_Position = c;
+      }`,
+    fragmentShader: 'uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }',
+    side: THREE.BackSide,
+  });
+}
+
 export function makeScene(canvas) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 1, 160);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#9a8fd0', 1.8));
-  const sun = new THREE.DirectionalLight('#fff2d8', 2.4); sun.position.set(-8, 15, 7); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 40 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .03; sun.shadow.radius = 4; scene.add(sun);
+  const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(24, 1, 1, 160), cam2 = new THREE.OrthographicCamera();
+  let cam = cam3, flat = false;
+  const lights = () => { const l = [new THREE.HemisphereLight('#ffffff', '#9a8fd0', 1.9)], s = new THREE.DirectionalLight('#fff2d8', 2.4); s.position.set(-8, 15, 7); l.push(s); return l; };
+  const [hemi, sun] = lights(); scene.add(hemi, sun); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 40 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .03; sun.shadow.radius = 4;
 
-  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .02 }), flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true });
-  const add = (g, m, v, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.position.copy(v); o.castShadow = cast; o.receiveShadow = recv; scene.add(o); return o; };
+  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .02 }), rough = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true });
+  const lines = outline('#141126', 1.6);
+  const add = (g, m, v, cast = true, recv = true, parent = scene) => { const o = new THREE.Mesh(g, m); o.position.copy(v); o.castShadow = cast; o.receiveShadow = recv; parent.add(o); return o; };
 
   // ---- island, squares and scenery ----
-  add(geometry('board', { 5: lin('#8a5a3c'), 6: lin('#a88464') }), flat, new THREE.Vector3(0, -.035, 0));
-  const tiles = [], tileG = new THREE.BoxGeometry(.97, .07, .97), light = new THREE.MeshStandardMaterial({ color: '#eeeed2', roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: '#769656', roughness: .7 });
+  const island = add(new THREE.BufferGeometry(), rough, new THREE.Vector3(0, -.035, 0));
+  const tiles = [], tileG = new THREE.BoxGeometry(.97, .07, .97), light = new THREE.MeshStandardMaterial({ roughness: .7 }), dark = new THREE.MeshStandardMaterial({ roughness: .7 });
   for (let s = 0; s < S; s++) { const v = place(s); v.y -= .03; const t = add(tileG, (s % W + ((s / W) | 0)) & 1 ? light : dark, v, false); t.userData.s = s; tiles.push(t); }
-  const cloud = geometry('cloud'), tree = geometry('tree');
-  for (const [x, y, z, k] of [[-7.6, -.8, 2.5, 1.3], [7.8, -1.1, -1.2, 1.5], [-6.8, -1.6, -4.2, 1.1], [6.9, -.6, 4.4, 1]]) add(cloud, solid, new THREE.Vector3(x, y, z), false).scale.setScalar(k);
-  for (const [x, z, k] of [[-5.3, -4.3, .75], [5.3, -4.3, .6], [5.3, 4.3, .5]]) add(tree, flat, new THREE.Vector3(x, 0, z)).scale.setScalar(k);
+  const props = [], cloud = geometry('cloud'), tree = geometry('tree');
+  for (const [x, y, z, k] of [[-7.6, -.8, 2.5, 1.3], [7.8, -1.1, -1.2, 1.5], [-6.8, -1.6, -4.2, 1.1], [6.9, -.6, 4.4, 1]]) { const o = add(cloud, solid, new THREE.Vector3(x, y, z), false); o.scale.setScalar(k); props.push(o); }
+  for (const [x, z, k] of [[-5.3, -4.3, .75], [5.3, -4.3, .6], [5.3, 4.3, .5]]) { const o = add(tree, rough, new THREE.Vector3(x, 0, z)); o.scale.setScalar(k); props.push(o); }
+  function setTheme(id) {
+    const t = themeOf(id);
+    light.color.set(t.light); dark.color.set(t.dark);
+    island.geometry.dispose(); island.geometry = geometry('board', { 5: lin(t.rim), 6: lin(t.rock) });
+    dirty();
+  }
 
   // ---- markers ----
   const marks = new THREE.Group(); scene.add(marks);
   const M = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
-  const G = { dot: new THREE.CylinderGeometry(.15, .15, .03, 24), ring: new THREE.TorusGeometry(.41, .05, 10, 40), square: new THREE.PlaneGeometry(.97, .97) };
+  const G = { dot: new THREE.CylinderGeometry(.15, .15, .03, 24), ring: new THREE.TorusGeometry(.43, .05, 10, 40), square: new THREE.PlaneGeometry(.97, .97) };
   G.ring.rotateX(Math.PI / 2); G.square.rotateX(-Math.PI / 2);
   const C = { move: M('#1d1747', .55), risky: M('#ff7a00', .9), take: M('#ff2350'), pick: M('#ffe14a', .7), last: M('#f6e25a', .45), hint: M('#23c4e0', .75), check: M('#ff2350', .8), cursor: M('#1d1747') };
   const pulse = [];
   const mark = (s, kind, color, lift = .02) => { const o = new THREE.Mesh(G[kind], C[color]); o.position.copy(place(s)); o.position.y += lift; o.renderOrder = 2; marks.add(o); return o; };
 
-  // ---- pieces ----
-  const geo = {}, pieces = new Map();
+  // ---- piece pictures for the 2D board and the menus: each Sculta model drawn from the side ----
+  const ICON = 256, iconScene = new THREE.Scene(), iconCam = new THREE.OrthographicCamera(-.76, .76, 1.5, -.02, -5, 5), iconLines = outline('#141126', 5);
+  iconLines.uniforms.uRes.value.set(ICON, ICON); iconScene.add(...lights());
+  const icons = {}, iconMesh = new THREE.Mesh(undefined, solid), iconEdge = new THREE.Mesh(undefined, iconLines); iconScene.add(iconMesh, iconEdge);
+  const geo = {};
   const shape = p => geo[(p > 0 ? 'w' : 'b') + Math.abs(p)] ??= geometry(NAMES[Math.abs(p)].toLowerCase(), PAINT[p > 0 ? 'white' : 'black']);
-  const spawn = (s, p) => { const o = add(shape(p), solid, place(s)); o.userData = { p, s }; o.scale.setScalar(size(p)); o.rotation.y = facing(p); pieces.set(s, o); return o; };
+  function drawIcon(p) {
+    const rt = icons[p] ??= new THREE.WebGLRenderTarget(ICON, ICON, { samples: 4 });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const a = Math.abs(p), turn = a === N || a === U ? Math.PI - .35 : a === D ? -Math.PI / 2 + .25 : .35;
+    for (const m of [iconMesh, iconEdge]) { m.geometry = shape(p); m.rotation.y = turn; }
+    // Frame each piece to fill the picture's height; short pieces like the pawn stay a little smaller.
+    const g = shape(p); g.computeBoundingBox(); const F = Math.max(g.boundingBox.max.y, 1.05) + .1;
+    Object.assign(iconCam, { left: -F / 2, right: F / 2, bottom: -.05, top: F - .05 }); iconCam.updateProjectionMatrix();
+    const clear = gl.getClearAlpha(); gl.setClearAlpha(0); gl.setRenderTarget(rt); gl.clear(); gl.render(iconScene, iconCam); gl.setRenderTarget(null); gl.setClearAlpha(clear);
+    return rt.texture;
+  }
+  const allIcons = () => { for (const p of [1, 2, 3, 4, 5, 6, 7, 8]) { drawIcon(p); drawIcon(-p); } };
+  // The picture as an image URL, for buttons and the rules
+  function iconURL(p) {
+    const rt = icons[p] || (drawIcon(p), icons[p]), px = new Uint8Array(ICON * ICON * 4);
+    gl.readRenderTargetPixels(rt, 0, 0, ICON, ICON, px);
+    const cv = document.createElement('canvas'); cv.width = cv.height = ICON; const ctx = cv.getContext('2d'), img = ctx.createImageData(ICON, ICON);
+    for (let y = 0; y < ICON; y++) for (let x = 0; x < ICON * 4; x += 4) {
+      const i = (ICON - 1 - y) * ICON * 4 + x, o = y * ICON * 4 + x, a = px[i + 3] / 255 || 1;
+      img.data[o] = px[i] / a; img.data[o + 1] = px[i + 1] / a; img.data[o + 2] = px[i + 2] / a; img.data[o + 3] = px[i + 3];
+    }
+    ctx.putImageData(img, 0, 0); return cv.toDataURL();
+  }
+
+  // ---- pieces: each is a group holding the 3D model, its outline, and a flat picture for the 2D board ----
+  const pieces = new Map(), flatG = new THREE.PlaneGeometry(1, 1); flatG.rotateX(-Math.PI / 2);
+  function dress(o, p) {
+    o.userData.p = p;
+    const [body, edge, pic] = o.children;
+    body.geometry = edge.geometry = shape(p); body.rotation.y = edge.rotation.y = facing(p);
+    pic.material.map = icons[p]?.texture || drawIcon(p); pic.material.needsUpdate = true;
+    o.scale.setScalar(size(p)); pic.scale.setScalar(.98 / size(p));
+  }
+  function spawn(s, p) {
+    const o = new THREE.Group(); o.position.copy(place(s)); o.userData.s = s; scene.add(o);
+    const body = add(undefined, solid, new THREE.Vector3(), true, true, o), edge = add(undefined, lines, new THREE.Vector3(), false, false, o);
+    const pic = add(flatG, new THREE.MeshBasicMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false }), new THREE.Vector3(0, .03, 0), false, false, o);
+    edge.raycast = () => {}; pic.renderOrder = 3;
+    dress(o, p); show3d(o); pieces.set(s, o); return o;
+  }
+  const show3d = o => { o.children[0].visible = o.children[1].visible = !flat; o.children[2].visible = flat; };
   function setBoard(b) { for (const o of pieces.values()) scene.remove(o); pieces.clear(); b.forEach((p, s) => p && spawn(s, p)); dirty(); }
+
+  // ---- 2D or 3D ----
+  function setView(v) {
+    flat = v === '2d'; cam = flat ? cam2 : cam3;
+    for (const o of pieces.values()) show3d(o);
+    for (const o of props) o.visible = !flat;
+    sun.castShadow = !flat; fitted = ''; dirty();
+  }
 
   // ---- animation ----
   const tweens = new Set(); let need = true, fitted = '';
@@ -74,30 +152,38 @@ export function makeScene(canvas) {
     tween(750, (_, t) => bits.forEach(o => { o.position.copy(v).addScaledVector(o.userData.v, t); o.position.y += .4 - 3.2 * t * t; o.material.opacity = 1 - t * t; o.rotation.x = t * 9; }))
       .then(() => bits.forEach(o => { scene.remove(o); o.material.dispose(); dirty(); }));
   }
-  const colorsOf = p => p > 0 ? ['#f6eedd', '#d4a12c', '#ffffff'] : ['#2b2d46', '#c3cdea', '#6a6f9a'];
+  const colorsOf = p => p > 0 ? ['#fbf5e8', '#d4a12c', '#ffffff'] : ['#383c62', '#c3cdea', '#6a6f9a'];
   // One move: the piece, the rook too when castling, a capture (which may sit off the target for en passant), a promotion.
   async function move({ f, t, rook, cap = -1, promote = 0 }, onLand) {
     const o = pieces.get(f); if (!o) return;
     const hit = cap >= 0 ? pieces.get(cap) : null, r = rook ? pieces.get(rook[0]) : null;
     const leap = [2, 7, 8].includes(Math.abs(o.userData.p)) && Math.abs(f % W - t % W) + Math.abs(((f / W) | 0) - ((t / W) | 0)) === 3;
-    const A = o.position.clone(), B = place(t), RA = r?.position.clone(), RB = rook ? place(rook[1]) : null;
+    const A = o.position.clone(), B = place(t), RA = r?.position.clone(), RB = rook ? place(rook[1]) : null, z = size(o.userData.p);
     if (hit) pieces.delete(cap);
     pieces.delete(f); pieces.set(t, o); o.userData.s = t;
     if (r) { pieces.delete(rook[0]); pieces.set(rook[1], r); r.userData.s = rook[1]; }
     const dist = A.distanceTo(B);
     await tween(240 + dist * 45, (e, k) => {
-      o.position.lerpVectors(A, B, e); o.position.y += Math.sin(Math.PI * k) * (leap ? 1.3 : .25 + dist * .05);
-      if (r) { r.position.lerpVectors(RA, RB, e); r.position.y += Math.sin(Math.PI * k) * 1.1; }
+      const hop = Math.sin(Math.PI * k);
+      o.position.lerpVectors(A, B, e); o.position.y += hop * (leap ? 1.3 : .25 + dist * .05);
+      if (flat) o.scale.setScalar(z * (1 + hop * (leap ? .35 : .18))); // in 2D a hop shows as the piece growing
+      if (r) { r.position.lerpVectors(RA, RB, e); r.position.y += hop * 1.1; }
     });
     o.position.copy(B); if (r) r.position.copy(RB);
     if (hit) { scene.remove(hit); burst(place(cap), colorsOf(hit.userData.p), Math.abs(hit.userData.p) === K ? 40 : 16); }
-    if (promote) { o.geometry = shape(promote); o.userData.p = promote; burst(B, ['#ffe14a', '#ffffff', '#23c4e0'], 24); }
+    if (promote) { dress(o, promote); burst(B, ['#ffe14a', '#ffffff', '#23c4e0'], 24); }
     onLand?.(!!hit);
-    if (!still.matches) await tween(130, (_, k) => { const q = Math.sin(Math.PI * k) * .12, z = size(o.userData.p); o.scale.set(z + q, z - q, z + q); });
-    o.scale.setScalar(size(o.userData.p)); dirty();
+    const zz = size(o.userData.p);
+    if (!still.matches) await tween(130, (_, k) => { const q = Math.sin(Math.PI * k) * .12; o.scale.set(zz + q, flat ? zz : zz - q, zz + q); });
+    o.scale.setScalar(zz); dirty();
   }
   let held = null;
-  function lift(s) { if (held) held.position.copy(place(held.userData.s)); held = s == null ? null : pieces.get(s) || null; if (held) held.position.y += .22; dirty(); }
+  function lift(s) {
+    if (held) { held.position.copy(place(held.userData.s)); held.scale.setScalar(size(held.userData.p)); }
+    held = s == null ? null : pieces.get(s) || null;
+    if (held) { held.position.y += .22; if (flat) held.scale.setScalar(size(held.userData.p) * 1.12); }
+    dirty();
+  }
 
   // ---- picking ----
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), plane = new THREE.Plane();
@@ -105,27 +191,36 @@ export function makeScene(canvas) {
   // Pieces are tall, so a tap on a piece's body counts as a tap on its square.
   function pick(x, y, want) {
     aim(x, y);
-    const t = ray.intersectObjects(tiles, false)[0]?.object.userData.s, p = ray.intersectObjects([...pieces.values()], false)[0]?.object.userData.s;
+    const t = ray.intersectObjects(tiles, false)[0]?.object.userData.s;
+    const p = flat ? t : ray.intersectObjects([...pieces.values()], true).find(h => h.object.visible)?.object.parent.userData.s;
     if (want?.(t)) return t; if (want?.(p)) return p;
     return p ?? t ?? -1;
   }
   function drag(x, y) { if (!held) return; aim(x, y); plane.set(new THREE.Vector3(0, 1, 0), -.5); const v = ray.ray.intersectPlane(plane, new THREE.Vector3()); if (v) { held.position.copy(v); held.position.y += .1; dirty(); } }
 
-  // ---- camera: fit the island in the free part of the window ----
-  // The squares plus a thin margin for the coordinates; the island's rim may go off screen on narrow phones.
+  // ---- camera: fit the board in the free part of the window ----
   const corners = []; for (const x of [-5.35, 5.35]) corners.push([x, 0, 4.4], [x, 1.5, -4.0], [x, 0, -4.3]);
   function fit(box) {
-    const w = innerWidth, h = innerHeight, key = [w, h, ...Object.values(box), devicePixelRatio].join(); if (key === fitted) return; fitted = key;
-    gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.setSize(w, h, false); cam.aspect = w / h; cam.clearViewOffset();
-    const tilt = h > w * 1.2 ? 1.24 : 1.0, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt)), bw = box.r - box.l, bh = box.b - box.t;
+    const w = innerWidth, h = innerHeight, key = [w, h, ...Object.values(box), devicePixelRatio, flat].join(); if (key === fitted) return; fitted = key;
+    gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.setSize(w, h, false);
+    const res = gl.getDrawingBufferSize(new THREE.Vector2()); lines.uniforms.uRes.value.copy(res); lines.uniforms.uWidth.value = 1.5 * gl.getPixelRatio();
+    const bw = box.r - box.l, bh = box.b - box.t, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+    if (flat) { // straight down, White at the bottom
+      const k = Math.min(bw / (W + .9), bh / (H + .9));
+      Object.assign(cam2, { left: -cx / k, right: (w - cx) / k, top: cy / k, bottom: -(h - cy) / k, near: 1, far: 100 });
+      cam2.position.set(0, 40, 0); cam2.up.set(0, 0, -1); cam2.lookAt(0, 0, 0); cam2.updateProjectionMatrix(); cam2.updateMatrixWorld();
+      return dirty();
+    }
+    cam3.aspect = w / h; cam3.clearViewOffset();
+    const tilt = h > w * 1.2 ? 1.24 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     let d = 40, q;
     for (let i = 0; i < 12; i++) {
-      cam.position.copy(dir).multiplyScalar(d); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      cam3.position.copy(dir).multiplyScalar(d); cam3.lookAt(0, 0, 0); cam3.updateMatrixWorld(); cam3.updateProjectionMatrix();
       q = { l: 9e9, r: -9e9, t: 9e9, b: -9e9 };
-      for (const c of corners) { const v = new THREE.Vector3(...c).project(cam), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; q.l = Math.min(q.l, x); q.r = Math.max(q.r, x); q.t = Math.min(q.t, y); q.b = Math.max(q.b, y); }
+      for (const c of corners) { const v = new THREE.Vector3(...c).project(cam3), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; q.l = Math.min(q.l, x); q.r = Math.max(q.r, x); q.t = Math.min(q.t, y); q.b = Math.max(q.b, y); }
       d *= Math.max((q.r - q.l) / bw, (q.b - q.t) / bh);
     }
-    cam.setViewOffset(w, h, (q.l + q.r) / 2 - (box.l + box.r) / 2, (q.t + q.b) / 2 - (box.t + box.b) / 2, w, h); dirty();
+    cam3.setViewOffset(w, h, (q.l + q.r) / 2 - cx, (q.t + q.b) / 2 - cy, w, h); dirty();
   }
   const project = v => { v.project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
   const screen = s => project(place(s));
@@ -137,8 +232,8 @@ export function makeScene(canvas) {
     if (need) { need = false; gl.render(scene, cam); }
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
-  canvas.addEventListener('webglcontextrestored', dirty);
+  allIcons(); requestAnimationFrame(frame);
+  canvas.addEventListener('webglcontextrestored', () => { allIcons(); dirty(); });
 
   function show({ picked = -1, targets = [], last = null, hint = null, check = -1, cursor = -1 }) {
     marks.clear(); pulse.length = 0;
@@ -154,5 +249,5 @@ export function makeScene(canvas) {
     dirty();
   }
   const cheer = side => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => burst(new THREE.Vector3((i - 2) * 2.2, 1.5, (i % 2) * 3 - 1.5), side > 0 ? colorsOf(1) : side < 0 ? colorsOf(-1) : ['#ffffff', '#ffd23f'], 26), i * 220));
-  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, cheer, dirty };
+  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, cheer, dirty, setView, setTheme, iconURL };
 }

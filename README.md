@@ -26,8 +26,8 @@ It's chess on a board 10 squares across and 8 deep, so each side has 20 pieces. 
 | Piece | Moves |
 | --- | --- |
 | King, Queen, Rook, Bishop, Knight, Pawn | As in normal chess |
-| **Unicorn** | Slides diagonally like a bishop, or jumps like a knight |
-| **Dragon** | Slides straight like a rook, or jumps like a knight |
+| **Unicorn** | Slides diagonally like a bishop, or jumps like a knight. Look for the pink mane and gold horn. |
+| **Dragon** | Slides straight like a rook, or jumps like a knight. Look for the green wings on a castle tower. |
 
 The classic back row is R N U B Q K B D N R. All the usual rules apply:
 
@@ -43,6 +43,8 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 ## Features
 
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
+- A 3D board, or a flat 2D board like most chess sites, switched in the menu
+- Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
 - Computer opponent at three levels, or two players on one device
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint
@@ -67,7 +69,8 @@ The web game has no build step. It needs a web server because it uses JavaScript
 | --- | --- |
 | `src/rules.js` | Chess rules for any board size, with no drawing code |
 | `src/ai.js`, `src/worker.js` | Computer player: alpha-beta search in a web worker |
-| `src/scene.js` | 3D board, pieces, markers and animation (three.js) |
+| `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). The 2D pictures are drawn from the 3D models when the game starts |
+| `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
 | `src/sound.js` | Sounds made in code |
 | `models/*.sculta` | Source for every piece, island and prop |

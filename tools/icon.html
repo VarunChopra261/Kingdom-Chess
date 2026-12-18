@@ -12,7 +12,7 @@ gl.setPixelRatio(1); gl.setSize(1024, 1024, false);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, .1, 50);
 cam.position.set(0, 1.05, 4.3); cam.lookAt(0, .62, 0);
 const bytes = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0)).buffer, m = MESHES.king, g = new THREE.BufferGeometry();
-const P = Float32Array.from(new Int16Array(bytes(m.p)), v => v / 8000), C = new Uint8Array(bytes(m.c)), col = new Float32Array(P.length);
+const P = Float32Array.from(new Int16Array(bytes(m.p)), v => v / m.s), C = new Uint8Array(bytes(m.c)), col = new Float32Array(P.length);
 const paint = { 1: '#f6eedd', 2: '#d4a12c', 3: '#3a2a1a', 4: '#e9b730', 7: '#2f6bff' };
 for (let i = 0; i < P.length / 3; i++) { const k = new THREE.Color(paint[C[i * 4 + 3]] || '#888'); col.set([k.r, k.g, k.b], i * 3); }
 g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
