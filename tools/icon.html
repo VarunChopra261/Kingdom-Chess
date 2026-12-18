@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- Renders the app icon: the Sculta king on a day/night tile. Open it through a local server and screenshot the 1024px canvas,
+     or run: python3 tools/make-icon.py -->
+<html><body style="margin:0;background:transparent">
+<canvas id="c" width="1024" height="1024"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import MESHES from '../src/meshes.js';
+const c = document.getElementById('c'), gl = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+gl.setPixelRatio(1); gl.setSize(1024, 1024, false);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, .1, 50);
+cam.position.set(0, 1.05, 4.3); cam.lookAt(0, .62, 0);
+const bytes = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0)).buffer, m = MESHES.king, g = new THREE.BufferGeometry();
+const P = Float32Array.from(new Int16Array(bytes(m.p)), v => v / 8000), C = new Uint8Array(bytes(m.c)), col = new Float32Array(P.length);
+const paint = { 1: '#f4452c', 2: '#ffc93c', 4: '#ffffff', 7: '#2f6bff' };
+for (let i = 0; i < P.length / 3; i++) { const k = new THREE.Color(paint[C[i * 4 + 3]] || '#888'); col.set([k.r, k.g, k.b], i * 3); }
+g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(m.n)), 3, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(m.i)), 1));
+const king = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 })); king.rotation.y = .5; scene.add(king);
+scene.add(new THREE.HemisphereLight('#ffffff', '#6b5fc9', 2.1));
+const sun = new THREE.DirectionalLight('#fff2d8', 2.6); sun.position.set(-3, 5, 4); scene.add(sun);
+const rim = new THREE.DirectionalLight('#9fd8ff', 1.6); rim.position.set(3, 2, -3); scene.add(rim);
+gl.render(scene, cam); document.title = 'ready';
+</script></body></html>

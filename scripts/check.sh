@@ -11,7 +11,14 @@ npm test --silent || fail+=("npm test")
 for m in models/*.sculta; do n=$(basename "$m" .sculta); grep -q "\"$n\":" src/meshes.js || fail+=("missing mesh: $n (run npm run models)"); done
 
 # the three.js version in the import map must stay pinned
-grep -q 'three@[0-9][0-9.]*/build/three.module.min.js' index.html || fail+=("three.js is not pinned in index.html")
+# three.js and the font are bundled so the apps work offline
+grep -q '"three":"./vendor/three.module.min.js"' index.html || fail+=("index.html must load three.js from vendor/")
+v=$(node -p "require('./package.json').devDependencies.three.split('.')[1]")
+head -c 300 vendor/three.module.min.js | grep -q "const t=\"$v\"" || fail+=("vendor/three.module.min.js is not three 0.$v (copy it from node_modules/three/build)")
+grep -q 'googleapis\|jsdelivr\|unpkg' index.html && fail+=("index.html loads something from the internet")
+
+node tools/build-www.js >/dev/null && [ -f www/index.html ] && [ -f www/version.json ] || fail+=("tools/build-www.js")
+node -e "JSON.parse(require('fs').readFileSync('capacitor.config.json'))" || fail+=("capacitor.config.json")
 
 if ((${#fail[@]})); then printf 'FAILED: %s\n' "${fail[@]}" >&2; exit 1; fi
 echo "All checks passed."

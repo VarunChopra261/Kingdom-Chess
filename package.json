@@ -8,6 +8,104 @@
     "start": "npx -y serve .",
     "test": "node --test",
     "models": "node tools/build-models.js",
-    "selfplay": "node tools/selfplay.js"
+    "selfplay": "node tools/selfplay.js",
+    "www": "node tools/build-www.js",
+    "desktop": "node tools/build-www.js && electron .",
+    "dist:desktop": "node tools/build-www.js && electron-builder --publish never",
+    "android": "node tools/build-www.js && cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.4",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.4",
+    "@capacitor/core": "^7.4.4",
+    "@fontsource/fredoka": "5.3.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "three": "0.170.0"
+  },
+  "productName": "Fourfold Chess",
+  "main": "apps/desktop/main.cjs",
+  "author": "Varun Chopra",
+  "homepage": "https://github.com/VarunChopra261/fourfold-chess",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VarunChopra261/fourfold-chess.git"
+  },
+  "build": {
+    "appId": "com.varunchopra.fourfoldchess",
+    "productName": "Fourfold Chess",
+    "copyright": "Copyright © 2026 Varun Chopra",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "apps/desktop/**",
+      "www/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VarunChopra261",
+        "repo": "fourfold-chess",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "fourfold-chess-${version}-windows-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Fourfold Chess",
+      "runAfterFinish": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.board-games",
+      "artifactName": "fourfold-chess-${version}-mac.${ext}",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Fourfold Chess ${version}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "artifactName": "fourfold-chess-${version}-linux-${arch}.${ext}",
+      "synopsis": "Four-dimensional chess for all ages",
+      "maintainer": "Varun Chopra <varunchopra261@users.noreply.github.com>"
+    },
+    "deb": {
+      "packageName": "fourfold-chess"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
   }
 }

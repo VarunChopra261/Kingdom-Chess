@@ -1,0 +1,10 @@
+{
+  "appId": "com.varunchopra.fourfoldchess",
+  "appName": "Fourfold Chess",
+  "webDir": "www",
+  "backgroundColor": "#6b7fd6",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "allowMixedContent": false
+  }
+}

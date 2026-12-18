@@ -207,4 +207,21 @@ addEventListener('resize', layout); new ResizeObserver(layout).observe($('top'))
 let resumable = false; sync();
 if (saved.game?.b?.length === 64) { resumable = true; g = { b: Int8Array.from(saved.game.b), turn: saved.game.turn, quiet: saved.game.quiet }; view.setBoard(g.b); refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer(); }
 else { view.setBoard(g.b); refresh(); layout(); openMenu(); }
+// ---------- app updates ----------
+// The desktop apps on Windows and Linux update themselves. On a Mac and on Android the app shows a button
+// that opens the newest release, read from version.json, which the app build writes.
+async function updates() {
+  const self = new URLSearchParams(location.search).get('shell') === 'auto';
+  if (self || !(window.Capacitor || location.protocol === 'app:')) return;
+  try {
+    const me = await (await fetch('./version.json')).json();
+    const r = await fetch(`https://api.github.com/repos/${me.repo}/releases/latest`); if (!r.ok) return;
+    const latest = await r.json(), v = String(latest.tag_name).replace(/^v/, '');
+    const [x, y] = [v, me.version].map(s => s.split('.').map(Number)), i = x.findIndex((k, j) => k !== y[j]);
+    if (i >= 0 && x[i] > y[i]) {
+      const el = $('upd'); el.href = latest.html_url; el.textContent = `Get version ${v}`; el.hidden = false; layout();
+    }
+  } catch { /* offline, or the repo is private */ }
+}
+updates();
 window.FF = { view, tap, state: () => ({ g, lesson, over, busy, picked, past: past.length }), set: (b, turn = 1) => { start(); g = { b: Int8Array.from(b), turn, quiet: 0 }; view.setBoard(g.b); refresh(); }, R };
