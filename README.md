@@ -2,7 +2,7 @@
 
 Chess on a wider board, with two new pieces: the **Unicorn** and the **Dragon**. Every normal chess rule stays, so anyone who knows chess can play at once, and newcomers learn from a one-minute tutorial, a picture guide to every piece, and hints.
 
-Play the computer at three levels, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
+Play the computer at four levels, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
 
 ![A 3D chessboard, 10 squares across, floating on an island in a blue sky](docs/screenshot.png)
 
