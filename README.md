@@ -6,6 +6,12 @@ Play the computer at three levels, or a friend on the same device. It runs in th
 
 ![A 3D chessboard, 10 squares across, floating on an island in a blue sky](docs/screenshot.png)
 
+### Watch it in action
+
+[![A one-minute video of Kingdom Chess: meeting the Unicorn and Dragon, a game against the computer, the themes and 2D board, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
+
+A one-minute tour, with sound: the new pieces, a game against the computer, the themes and the 2D board, and a checkmate with the Dragon. The music was made with [ElevenLabs](https://elevenlabs.io/music).
+
 ## Download
 
 Get the newest version from the [Releases page](../../releases/latest).
