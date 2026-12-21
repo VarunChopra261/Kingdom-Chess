@@ -147,6 +147,7 @@ function leaveLesson() {
 }
 
 // ---------- looking back over the game ----------
+const numbered = i => { const n = i + (past[0].g.turn < 0 ? 1 : 0); return `${(n >> 1) + 1}${n % 2 ? '…' : '.'}`; };
 const boardAt = i => i < past.length ? past[i].g : g;
 function lookAt(i) {
   if (lesson >= 0 || !past.length) return;
@@ -209,7 +210,7 @@ function drawPlayers() {
 function refresh(msg, warn = false) {
   if (looking >= 0) { // an earlier position
     const x = boardAt(looking); view.show({ last: past[looking].last, check: E.inCheck(x.b, x.turn) ? E.kingAt(x.b, x.turn) : -1 });
-    $('turn').textContent = looking ? `After move ${Math.ceil(looking / 2)}` : 'The start'; $('turn').dataset.side = x.turn;
+    $('turn').textContent = looking ? `After ${numbered(looking - 1)} ${past[looking - 1].san}` : 'The start'; $('turn').dataset.side = x.turn;
     $('say').textContent = 'You’re looking back. Tap the board to return to the game.'; $('say').classList.remove('alert');
     drawPlayers(); drawClocks(); return buttons(false);
   }
@@ -492,7 +493,7 @@ function layout() {
     const strip = 42, gap = 8, row = bar - top > 330 ? 44 : 0; // no room for the move list on a very short window
     const box = { l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - (row && row + gap) - strip - 6 };
     view.fit(box); let [a, z] = edges();
-    const spare = row ? Math.max(0, Math.min(56, Math.floor(a - box.t + box.b - z))) : 0; // height the board can't use goes to the move list
+    const spare = row ? Math.max(0, Math.min(110, Math.floor(a - box.t + box.b - z))) : 0; // height the board can't use goes to the move list
     if (spare) { view.fit({ ...box, b: box.b - spare }); [a, z] = edges(); }
     plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
     moves.style.visibility = row ? '' : 'hidden'; moves.style.top = Math.round(z + 6 + strip + gap) + 'px'; moves.style.height = row + spare + 'px';
@@ -504,7 +505,7 @@ function layout() {
     labels[i].style.fontSize = fs + 'px'; labels[i].style.transform = `translate(${Math.round(x - labels[i].offsetWidth / 2)}px,${Math.round(y - labels[i].offsetHeight / 2)}px)`;
   }
 }
-addEventListener('resize', layout); new ResizeObserver(layout).observe($('top')); new ResizeObserver(layout).observe($('bar')); document.fonts?.ready.then(layout);
+addEventListener('resize', layout); new ResizeObserver(layout).observe($('top')); new ResizeObserver(layout).observe($('bar')); document.fonts?.ready.then(layout); document.fonts?.addEventListener?.('loadingdone', layout);
 
 // ---------- app updates ----------
 // The desktop apps on Windows and Linux update themselves. On a Mac and on Android the app shows a button
