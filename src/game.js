@@ -11,19 +11,37 @@ const SIDE = { 1: 'White', '-1': 'Black' };
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } } };
 const saved = store.get();
 // foe: 0 easy, 1 medium, 2 hard, 3 master (computer levels), 4 a friend on this device. tc: the time control.
-const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', theme: 'meadow', tc: 'none', ...saved.opt };
+// side: 'w', 'b' or 'r' (surprise me). spin: turn the board for each player when two friends play.
+const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
 if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 3 meant a friend
 opt.v = 2;
 
+const LEVEL = ['Easy', 'Medium', 'Hard', 'Master'], FACE = [P, N, R, Q]; // each computer level, and the piece that stands for it
+const stats = saved.stats || {}; // finished games against each level: { level: [won, drawn, lost] }
+
 const view = makeScene($('board'));
 // Board look: 3D or 2D, and the colour theme. Both apply at once and are remembered.
-function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; layout(); }
+function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; layout(); }
 let g = E.newGame(), past = [], picked = -1, targets = [], last = null, hint = null, cursor = -1, busy = false, over = null, lesson = -1, epoch = 0;
-const human = () => lesson >= 0 || opt.foe === FRIEND || g.turn === 1;
+// me: the side you play against the computer. swapped: you pressed Turn. looking: how many moves in, while looking back (-1: at the game itself).
+let me = 1, swapped = false, upside = false, looking = -1, counted = false, stash = null;
+const solo = () => opt.foe !== FRIEND;
+const human = () => lesson >= 0 || !solo() || g.turn === me;
 const pieceName = p => NAMES[Math.abs(p)];
 const plain = x => ({ b: Array.from(x.b), turn: x.turn, castle: x.castle, ep: x.ep, kx: x.kx, half: x.half, keys: x.keys, start: x.start, uci: x.uci });
 // Every game remembers its starting position and moves, so the strong engine can see repetitions.
 const begin = x => Object.assign(x, { start: E.toFEN(x), uci: [] });
+// Plays a move: the position after it, and what the move list and Undo need to know about it.
+function step(g, m, last) {
+  const n = E.play(g, m); n.start = g.start; n.uci = [...(g.uci || []), E.uci(m)];
+  return { n, past: { g, last, san: E.san(g, m), taken: g.b[E.takenAt(m, g.turn)] } };
+}
+// A saved game holds only its moves. Playing them again brings back Undo and the move list.
+function retrace(x) {
+  let p = begin(E.fromFEN(x.start)), last = null; const past = [];
+  for (const t of x.uci) { const m = E.fromUci(p, t); if (m == null) return null; const s = step(p, m, last); past.push(s.past); p = s.n; last = [from(m), to(m)]; }
+  return p.turn === x.turn && p.b.every((v, i) => v === x.b[i]) ? { past, last } : null;
+}
 
 // ---------- computer player: a worker, so the page never freezes ----------
 let worker = null, job = 0; const jobs = new Map();
@@ -47,7 +65,7 @@ async function bestMove(level, ms) {
   if (level >= 2 && strong) {
     try {
       const cap = level === 3 ? 2000 : 900; // Fairy-Stockfish searches about 16 moves deep in 2 seconds
-      const t = await engine.best(g.start, g.uci, { strength: level === 3 ? 'master' : 'hard', ms: clock ? Math.min(cap, timeLeft(-1) / 40 + clock.inc * .8) : cap });
+      const t = await engine.best(g.start, g.uci, { strength: level === 3 ? 'master' : 'hard', ms: clock ? Math.min(cap, timeLeft(g.turn) / 40 + clock.inc * .8) : cap });
       const m = E.fromUci(g, t); if (m != null) return m;
     } catch { /* fall back to the built-in engine */ }
   }
@@ -78,29 +96,29 @@ function punch(side) { // `side` has just moved: stop its clock, add the increme
 function stopClock() { if (clock?.run) { clock.left[clock.run] = Math.max(0, timeLeft(clock.run)); clock.run = 0; } }
 const fmt = ms => { ms = Math.max(0, ms); const s = ms / 1000; return s < 20 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
 function drawClocks() {
-  for (const [el, side] of [[$('clkTop'), -1], [$('clkBot'), 1]]) {
-    el.hidden = !clock || lesson >= 0;
-    if (el.hidden) continue;
-    const t = timeLeft(side);
-    el.querySelector('b').textContent = fmt(t);
-    el.querySelector('span').textContent = opt.foe === FRIEND ? SIDE[side] : side > 0 ? 'You' : 'Computer';
-    el.classList.toggle('on', clock.run === side); el.classList.toggle('low', t < 20000);
-    if (clock.run === side && t <= 0) outOfTime(side);
+  for (const [el, side] of [[$('plTop'), upside ? 1 : -1], [$('plBot'), upside ? -1 : 1]]) {
+    const c = el.querySelector('.clk'); c.hidden = !clock;
+    el.classList.toggle('on', !over && g.turn === side);
+    if (!clock) continue;
+    const t = timeLeft(side); c.textContent = fmt(t); c.classList.toggle('low', t < 20000);
+    if (clock.run === side && t <= 0) return outOfTime(side);
   }
 }
 function outOfTime(side) {
-  stopClock(); clock.left[side] = 0; epoch++; engine.stop(); busy = false; pre = null; prePick = -1; clear();
-  const lone = !g.b.some(p => p * -side > 0 && Math.abs(p) !== K); // the other side can't checkmate with a lone king
-  over = { winner: lone ? 0 : -side, why: 'time', side }; save(); refresh(); finish();
+  stopClock(); clock.left[side] = 0; epoch++; engine.stop(); busy = false; pre = null; prePick = -1; preTargets = []; clear();
+  for (const d of [promoDialog, $('ask')]) if (d.open) d.close('');
+  if (looking >= 0) live();
+  view.setBoard(g.b); const lone = !g.b.some(p => p * -side > 0 && Math.abs(p) !== K); // the other side can't checkmate with a lone king
+  over = { winner: lone ? 0 : -side, why: 'time', side }; refresh(); finish();
 }
 setInterval(() => { if (clock && !over && lesson < 0) drawClocks(); }, 100);
 
 // ---------- premoves: during the computer's turn, line up your next move ----------
 let pre = null, prePick = -1, preTargets = [];
-const canPremove = () => lesson < 0 && opt.foe !== FRIEND && !over && g.turn === -1;
+const canPremove = () => lesson < 0 && solo() && !over && g.turn === -me;
 function premoveTap(s) {
   if (prePick >= 0 && preTargets.includes(s)) { pre = [prePick, s]; prePick = -1; preTargets = []; view.lift(null); sound('pick'); return refresh('Premove set: it plays the moment the computer moves. Tap anywhere else to cancel it.'); }
-  if (g.b[s] > 0 && s !== prePick) { prePick = s; pre = null; preTargets = E.reach(g, s, 1); view.lift(s); sound('pick'); return refresh(`Premove: tap where your ${pieceName(g.b[s]).toLowerCase()} should go next.`); }
+  if (g.b[s] * me > 0 && s !== prePick) { prePick = s; pre = null; preTargets = E.reach(g, s, me); view.lift(s); sound('pick'); return refresh(`Premove: tap where your ${pieceName(g.b[s]).toLowerCase()} should go next.`); }
   const had = pre || prePick >= 0; pre = null; prePick = -1; preTargets = []; view.lift(null); refresh(had ? 'Premove cancelled.' : '');
 }
 function firePremove() {
@@ -118,40 +136,120 @@ const LESSONS = [
   { fen: 'k9/pp8/10/10/10/10/10/4D4K w - - 0 1', say: 'To win, checkmate: attack the king so it can’t escape. Find the move!', done: 'Checkmate! You’re ready to play.' },
 ];
 function startLesson(i) {
-  epoch++; lesson = i; busy = false; over = null; past = []; last = null; hint = null; clear();
-  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; pre = null; prePick = -1; view.setBoard(g.b); $('end').hidden = true; refresh(); layout();
+  if (lesson < 0) { if (looking >= 0) live(); engine.stop(); stash = { g, past, last, over, clock: packClock(), me, swapped, counted }; } // the game waits while you learn
+  epoch++; lesson = i; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; clear();
+  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; pre = null; prePick = -1; preTargets = []; $('next').classList.remove('go'); face(); view.setBoard(g.b); showEnd(false); refresh(); layout();
+}
+function leaveLesson() {
+  epoch++; lesson = -1; busy = false; hint = null; cursor = -1; clear(); $('next').classList.remove('go');
+  ({ g, past, last, over, me, swapped, counted } = stash); clock = stash.clock && { ...stash.clock, since: performance.now() }; stash = null;
+  face(); view.setBoard(g.b); showEnd(!!over); refresh(); layout(); if (!over && !human()) computer();
+}
+
+// ---------- looking back over the game ----------
+const boardAt = i => i < past.length ? past[i].g : g;
+function lookAt(i) {
+  if (lesson >= 0 || !past.length) return;
+  if (i >= past.length) return looking >= 0 ? live() : undefined;
+  looking = Math.max(0, i); hint = null; pre = null; prePick = -1; preTargets = []; clear(); view.setBoard(boardAt(looking).b); refresh();
+}
+function live() { looking = -1; clear(); view.setBoard(g.b); refresh(); }
+const now = () => looking >= 0 ? looking : past.length;
+// The game in the format chess programs read. They call this board Capablanca chess, the Unicorn A and the Dragon C.
+function pgn() {
+  const d = new Date(), names = solo() ? { [me]: 'You', [-me]: `Computer (${LEVEL[opt.foe]})` } : { 1: 'White', '-1': 'Black' };
+  const end = !over ? '*' : !over.winner ? '1/2-1/2' : over.winner > 0 ? '1-0' : '0-1', start = past[0]?.g || g, first = start.turn < 0 ? 1 : 0;
+  const tags = { Event: 'Kingdom Chess', Site: '?', Date: [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('.'), Round: '-', White: names[1], Black: names[-1], Result: end, Variant: 'Capablanca', SetUp: '1', FEN: E.toFEN(start) };
+  const moves = past.map((e, i) => { const n = i + first, m = E.fromUci(e.g, g.uci[i]); return (n % 2 ? (i ? '' : `${(n >> 1) + 1}... `) : `${(n >> 1) + 1}. `) + E.san(e.g, m, ' PNBRQKAC'); });
+  return Object.entries(tags).map(([k, v]) => `[${k} "${v}"]`).join('\n') + `\n\n${[...moves, end].join(' ')}\n`;
+}
+async function copyMoves() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(pgn()); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = pgn(); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* not allowed here */ } t.remove();
+  }
+  $('copy').textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => { $('copy').textContent = 'Copy moves'; }, 1800);
 }
 
 // ---------- state on screen ----------
 function clear() { picked = -1; targets = []; view.lift(null); }
+// Your own side sits at the bottom, unless you press Turn.
+function face() {
+  const v = lesson < 0 && (solo() ? me < 0 : opt.spin && g.turn < 0) !== swapped;
+  if (v !== upside) { upside = v; view.setTurned(v); layout(); }
+}
+const POINTS = [0, 1, 3, 3, 5, 9, 0, 8, 8];
+// Keeps the move on the board in sight in the move list.
+function scrollList() { const l = $('list'), li = l.querySelector('[aria-current]')?.parentNode; l.scrollTop = li ? li.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + l.scrollTop : 0; }
+let drawn = '';
+function drawPlayers() {
+  const n = now(), key = [n, past.length, upside, me, opt.foe, past[n - 1]?.san, past[0]?.g.start, lesson].join();
+  if (key === drawn) return; drawn = key;
+  const b = boardAt(n).b; let lead = 0; for (const p of b) lead += Math.sign(p) * POINTS[Math.abs(p)];
+  for (const [el, side] of [[$('plTop'), upside ? 1 : -1], [$('plBot'), upside ? -1 : 1]]) {
+    const you = side === me;
+    el.firstElementChild.src = view.iconURL(side * (solo() && !you ? FACE[opt.foe] : K));
+    el.querySelector('.who').textContent = !solo() ? SIDE[side] : you ? 'You' : LEVEL[opt.foe] + ' computer';
+    const won = past.slice(0, n).map(e => e.taken).filter(t => t * side < 0).sort((x, y) => POINTS[Math.abs(x)] - POINTS[Math.abs(y)] || Math.abs(x) - Math.abs(y));
+    const box = el.querySelector('.won'); box.replaceChildren(...won.map((t, i) => { const im = new Image(); im.src = view.iconURL(t); im.alt = pieceName(t); if (i && won[i - 1] !== t) im.className = 'gap'; return im; }));
+    box.classList.toggle('many', won.length > 10);
+    if (lead * side > 0) { const x = document.createElement('b'); x.textContent = '+' + lead * side; x.title = 'Ahead by this many points of pieces'; box.append(x); }
+  }
+  const list = $('list'), at = n - 1, off = past[0]?.g.turn < 0 ? 1 : 0; list.replaceChildren();
+  if (!past.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Moves show up here'; list.append(li); }
+  let li;
+  past.forEach((e, i) => {
+    if (!i || (i + off) % 2 === 0) { li = document.createElement('li'); li.append(`${((i + off) >> 1) + 1}.`); if ((i + off) % 2) li.append(' …'); list.append(li); }
+    const x = document.createElement('button'); x.textContent = e.san; x.onclick = () => lookAt(i + 1); li.append(x);
+    if (i === at) { x.setAttribute('aria-current', 'true'); }
+  });
+  scrollList();
+  $('prev').disabled = !n; $('fwd').disabled = looking < 0;
+}
 function refresh(msg, warn = false) {
+  if (looking >= 0) { // an earlier position
+    const x = boardAt(looking); view.show({ last: past[looking].last, check: E.inCheck(x.b, x.turn) ? E.kingAt(x.b, x.turn) : -1 });
+    $('turn').textContent = looking ? `After move ${Math.ceil(looking / 2)}` : 'The start'; $('turn').dataset.side = x.turn;
+    $('say').textContent = 'You’re looking back. Tap the board to return to the game.'; $('say').classList.remove('alert');
+    drawPlayers(); drawClocks(); return buttons(false);
+  }
   const check = !over && E.inCheck(g.b, g.turn) ? E.kingAt(g.b, g.turn) : -1, mine = human();
   view.show({ picked, targets, last, hint, check, cursor, pre: pre || (prePick >= 0 ? [prePick] : null), preTargets });
   let t, s = '';
   if (lesson >= 0) { t = `Lesson ${lesson + 1} of ${LESSONS.length}`; s = LESSONS[lesson].say; }
-  else if (over) t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw';
+  else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'Use the arrows by the move list to look back over the game.'; }
   else {
     t = opt.foe === FRIEND ? `${SIDE[g.turn]} to move` : mine ? 'Your move' : 'Computer is thinking…';
     if (picked >= 0) {
       const p = g.b[picked];
-      s = `${pieceName(p)}: ${HOW[Math.abs(p)]}.`;
+      s = `${pieceName(p)}: ${Math.abs(p) === P ? 'steps forward one, or two at first, and captures diagonally' : HOW[Math.abs(p)]}.`; // at most two lines on a phone
       if (!targets.length) s = `${pieceName(p)}: it can’t move right now.`;
-      else if (opt.coach && targets.some(x => x.risky)) s += ' Orange dots could be captured.';
+      else if (opt.coach && targets.some(x => x.risky)) s += ' Orange dots are risky.';
     } else if (check >= 0 && mine) s = 'Check! Move your king, block the attack, or capture the attacker.';
-    else if (g.half >= 80) s = `No capture or pawn move for a while. ${Math.ceil((100 - g.half) / 2)} more moves each like that is a draw.`;
+    else if (g.half >= 80) s = `It’s a draw after ${Math.ceil((100 - g.half) / 2)} more moves each without a capture or a pawn move.`;
     else if (mine) s = 'Tap a piece to see where it can go.';
     else if (canPremove()) s = 'You can line up your next move now: tap a piece, then a square.';
   }
   $('turn').textContent = t; $('say').textContent = msg || s;
   $('say').classList.toggle('alert', warn || (!msg && picked < 0 && check >= 0 && mine));
   $('turn').dataset.side = lesson >= 0 ? 1 : over ? over.winner : g.turn;
-  $('nW').textContent = g.b.filter(p => p > 0).length; $('nB').textContent = g.b.filter(p => p < 0).length;
-  $('score').hidden = lesson >= 0; $('undo').disabled = !past.length || busy || lesson >= 0 || (!!clock && !over); $('tip').disabled = busy || !!over || !mine || lesson >= 0 || !!clock;
-  for (const b of [$('undo'), $('tip')]) b.title = clock && !over ? 'Not in timed games' : '';
-  drawClocks();
-  $('tools').hidden = lesson >= 0 || !$('end').hidden; $('lessonbar').hidden = lesson < 0;
+  drawPlayers(); buttons(mine); drawClocks();
 }
-const save = () => store.set({ opt, game: lesson < 0 && !over ? plain(g) : null, clock: clock && !over && lesson < 0 ? { inc: clock.inc, left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run } : null });
+function buttons(mine) {
+  $('undo').disabled = busy || !!clock || !(solo() ? past.some(e => e.g.turn === me) : past.length);
+  $('tip').disabled = busy || !!over || !mine || !!clock;
+  for (const b of [$('undo'), $('tip')]) b.title = clock ? 'Not in timed games' : '';
+  $('quit').disabled = !!over || !past.length;
+  const learning = lesson >= 0; $('tools').hidden = learning || !$('end').hidden; $('lessonbar').hidden = !learning;
+  for (const id of ['plTop', 'plBot', 'moves']) $(id).hidden = learning;
+  document.body.classList.toggle('plain', learning);
+}
+const packClock = () => clock && { inc: clock.inc, left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run };
+function save() { // during a lesson, the game that is waiting is the one to keep
+  const x = lesson < 0 ? { g, over, clock: packClock(), me, swapped, counted, moved: past.length } : { ...stash, moved: stash.past.length };
+  const on = !x.over && x.moved;
+  store.set({ opt, stats, game: on ? plain(x.g) : null, clock: on ? x.clock : null, me: x.me, swapped: x.swapped, counted: x.counted });
+}
 
 function select(s) {
   clear(); hint = null; picked = s;
@@ -163,6 +261,7 @@ function select(s) {
   view.lift(s); sound('pick'); refresh();
 }
 function tap(s) {
+  if (looking >= 0) return live();
   if (over || s < 0) return;
   if (!human()) { if (canPremove()) premoveTap(s); return; }
   if (busy) return;
@@ -182,26 +281,29 @@ function askPromotion(side) {
   });
 }
 async function attempt(f, t) {
+  const my = epoch;
   const options = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
   let m = options[0];
   if (options.length > 1) {
-    busy = true; const p = await askPromotion(g.turn); busy = false;
+    busy = true; const p = await askPromotion(g.turn); if (my !== epoch) return; busy = false;
     m = options.find(x => promo(x) === p);
     if (!m) { view.lift(f); return refresh('The pawn stays put. Tap a square to try again.'); }
   }
   commit(m);
 }
 async function commit(m) {
+  if (looking >= 0) live();
   const my = epoch, side = g.turn, p = g.b[from(m)], cap = E.takenAt(m, side), taken = g.b[cap], castle = flag(m) === CASTLE;
-  busy = true; past.push({ g, last }); const n = E.play(g, m); n.start = g.start; n.uci = [...(g.uci || []), E.uci(m)]; g = n; last = [from(m), to(m)]; picked = -1; targets = []; hint = null;
+  busy = true; const s = step(g, m, last); past.push(s.past); g = s.n; last = [from(m), to(m)]; picked = -1; targets = []; hint = null;
   punch(side); over = lesson < 0 ? E.result(g) : null; if (over) stopClock(); save();
-  view.lift(null); view.show({ last });
+  view.lift(null); view.show({ last }); if (lesson < 0) { drawPlayers(); drawClocks(); }
   const check = E.inCheck(g.b, g.turn);
   const live = castle ? `${SIDE[side]} castles.` : `${SIDE[side]} ${pieceName(p)} to ${E.name(to(m))}${taken ? `, capturing the ${pieceName(taken)}` : ''}${promo(m) ? `, becoming a ${NAMES[promo(m)]}` : ''}.`;
   await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => sound(hit ? 'take' : 'move'));
   if (my !== epoch) return;
   $('live').textContent = live + (check ? ' Check!' : ''); busy = false;
   if (lesson >= 0) return afterLesson(taken);
+  if (looking < 0) face();
   refresh();
   if (over) return finish();
   if (check) sound('danger');
@@ -210,7 +312,7 @@ async function commit(m) {
 async function computer() {
   const my = epoch; busy = true; refresh();
   // With a clock, the built-in engine spends a share of its remaining time.
-  const ms = clock ? Math.max(150, Math.min(timeLeft(-1) / 30 + clock.inc * .7, [400, 900, 1600, 3000][opt.foe])) : 0;
+  const ms = clock ? Math.max(150, Math.min(timeLeft(g.turn) / 30 + clock.inc * .7, [400, 900, 1600, 3000][opt.foe])) : 0;
   const [m] = await Promise.all([bestMove(opt.foe, ms), new Promise(r => setTimeout(r, clock ? 100 : 450))]);
   if (my === epoch && !over && m != null) commit(m);
 }
@@ -218,67 +320,99 @@ function afterLesson(taken) {
   const mate = E.result(g)?.why === 'mate', good = lesson === 3 ? mate : !!taken;
   if (!good) {
     g = { ...g, turn: 1, ep: -1 }; // Black doesn't move in lessons
-    return refresh(lesson === 3 ? 'Not checkmate yet. Press Reset and look for a move that attacks the king along the top row.' : 'Not quite. Keep going, or press Reset.');
+    return refresh(lesson === 3 ? 'Not checkmate yet. Press Try again and look for a move that attacks the king along the top row.' : 'Not quite. Keep going, or press Try again.');
   }
   busy = true; sound('win'); view.cheer(1); refresh(LESSONS[lesson].done); $('next').classList.add('go'); $('next').focus({ preventScroll: true });
 }
+const doer = s => !solo() ? SIDE[s] : s === me ? 'You' : 'The computer';
 const WHY = {
   mate: w => `The ${SIDE[-w]} king is in check and can’t escape.`,
   stalemate: () => 'The player to move isn’t in check but has no legal move. That’s stalemate.',
   repetition: () => 'The same position came up three times.',
   fifty: () => '50 moves each went by with no capture and no pawn move.',
+  resign: w => `${doer(-w)} resigned.`,
+  agreed: () => 'You agreed to call it a draw.',
   material: () => 'Neither side has enough pieces left to checkmate.',
-  time: w => w ? `${SIDE[-w]} ran out of time.` : `${SIDE[over.side]} ran out of time, but the other side has only its king, so it’s a draw.`,
+  time: w => w ? `${doer(-w)} ran out of time.` : `${doer(over.side)} ran out of time, but the other side has only its king, so it’s a draw.`,
 };
+function showEnd(v) { $('end').hidden = !v; document.body.classList.toggle('ended', v); }
 function finish() {
-  const w = over.winner, solo = opt.foe !== FRIEND;
-  $('endT').textContent = !w ? 'It’s a draw' : over.why === 'time' ? (solo ? (w === 1 ? 'You win on time' : 'The computer wins on time') : `${SIDE[w]} wins on time`) : solo ? (w === 1 ? 'Checkmate! You win' : 'Checkmate. The computer wins') : `Checkmate! ${SIDE[w]} wins`;
+  const w = over.winner, vs = solo(), won = vs ? w === me : !!w, who = vs ? (won ? 'You win' : 'The computer wins') : `${SIDE[w]} wins`;
+  $('endT').textContent = !w ? 'It’s a draw' : over.why === 'mate' ? (won ? `Checkmate! ${who}` : `Checkmate. ${who}`) : over.why === 'time' ? `${who} on time` : who;
   $('endS').textContent = WHY[over.why](w);
-  sound(w === 1 || !solo ? 'win' : 'lose'); if (w === 1 || !solo) view.cheer(w || 0);
-  setTimeout(() => { if (over) { $('end').hidden = false; $('tools').hidden = true; $('again').focus({ preventScroll: true }); layout(); } }, 900);
+  if (vs && !counted) { counted = true; (stats[opt.foe] ||= [0, 0, 0])[won ? 0 : w ? 2 : 1]++; } // taking back a finished game doesn't count it twice
+  const r = stats[opt.foe]; $('endR').textContent = vs && r ? `Against ${LEVEL[opt.foe]}: ${r[0]} won, ${r[1]} drawn, ${r[2]} lost` : '';
+  $('back').hidden = !!clock; $('again').classList.toggle('full', !!clock); save();
+  sound(!w ? 'draw' : won ? 'win' : 'lose'); if (won) view.cheer(w);
+  const my = epoch; setTimeout(() => { if (over && my === epoch && lesson < 0) { showEnd(true); $('tools').hidden = true; $('again').focus({ preventScroll: true }); layout(); } }, 900);
+}
+function giveUp(winner, why) {
+  if (over || lesson >= 0) return;
+  epoch++; engine.stop(); busy = false; pre = null; prePick = -1; preTargets = []; hint = null; if (looking >= 0) live(); clear(); view.setBoard(g.b);
+  over = { winner, why }; stopClock(); refresh(); finish();
 }
 
 // ---------- menus ----------
 function start() {
-  epoch++; engine.stop(); lesson = -1; busy = false; resumable = false; over = null; past = []; last = null; hint = null; cursor = -1; pre = null; prePick = -1; preTargets = []; clear();
-  g = begin(E.newGame({ shuffle: opt.shuffle })); newClock(); drawClocks(); view.setBoard(g.b); $('end').hidden = true; $('tools').hidden = false; store.set({ opt, game: null }); refresh(); layout();
+  epoch++; engine.stop(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; pre = null; prePick = -1; preTargets = []; clear();
+  me = !solo() || opt.side === 'w' ? 1 : opt.side === 'b' ? -1 : Math.random() < .5 ? 1 : -1; swapped = false; counted = false;
+  g = begin(E.newGame({ shuffle: opt.shuffle })); newClock(); face(); view.setBoard(g.b); showEnd(false); save(); refresh(); layout();
+  if (!human()) computer();
 }
 function undo() {
-  if (!past.length || busy || (clock && !over)) return;
-  let e; do { e = past.pop(); } while (opt.foe !== 3 && e.g.turn !== 1 && past.length);
-  epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); view.setBoard(g.b); $('end').hidden = true; refresh(); save();
+  if (busy || clock || lesson >= 0 || !(solo() ? past.some(e => e.g.turn === me) : past.length)) return;
+  looking = -1; let e; do { e = past.pop(); } while (solo() && e.g.turn !== me);
+  epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); face(); view.setBoard(g.b); showEnd(false); refresh(); layout(); save();
 }
 async function help() {
-  if (busy || over || !human()) return;
+  if (busy || over || clock || lesson >= 0 || !human()) return;
+  if (looking >= 0) live();
   const my = epoch; busy = true; clear(); refresh('Looking for a good move…');
-  const m = await bestMove(3, 1500); if (my !== epoch || m == null) return;
-  busy = false; hint = [from(m), to(m)]; refresh(`Try your ${pieceName(g.b[from(m)]).toLowerCase()}: move it to the other blue square.`);
+  const m = await bestMove(3, 1500); if (my !== epoch) return;
+  busy = false; if (m == null) return refresh(); hint = [from(m), to(m)]; refresh(`Try your ${pieceName(g.b[from(m)]).toLowerCase()}: move it to the other blue square.`);
 }
-const sync = () => {
-  for (const r of document.querySelectorAll('[name=foe]')) r.checked = +r.value === opt.foe;
-  for (const r of document.querySelectorAll('[name=setup]')) r.checked = !!+r.value === opt.shuffle;
-  for (const r of document.querySelectorAll('[name=view]')) r.checked = r.value === opt.view;
-  for (const r of document.querySelectorAll('[name=tc]')) r.checked = r.value === opt.tc;
-  for (const r of document.querySelectorAll('[name=theme]')) r.checked = r.value === opt.theme;
-  $('sfx').checked = opt.sound; $('coach').checked = opt.coach; setSound(opt.sound);
-};
-let resumable = false;
-const menu = $('menu'), openMenu = () => { sync(); $('resume').hidden = lesson < 0 && !!over; menu.showModal(); };
-$('menuB').onclick = openMenu;
-{ // time controls, grouped like most chess sites
-  const chip = t => `<label><input type="radio" name="tc" value="${t.id}"><span>${t.base ? (t.inc ? `${t.base} | ${t.inc}` : `${t.base} min`) : 'No clock'}</span></label>`;
-  $('tcs').innerHTML = chip(TCS[0]) + ['Bullet', 'Blitz', 'Rapid', 'Classical'].map(k => `<div class="tcg"><small>${k}</small><div>${TCS.filter(t => t.group === k).map(chip).join('')}</div></div>`).join('');
+const choose1 = (name, v) => { for (const r of document.querySelectorAll(`[name=${name}]`)) r.checked = r.value === String(v); };
+const chosen = name => document.querySelector(`[name=${name}]:checked`)?.value;
+const menu = $('menu'), settings = $('settings');
+function menuNotes() {
+  $('sideF').hidden = +chosen('foe') === FRIEND;
+  const t = TCS.find(x => x.id === chosen('tc')); $('tcNote').textContent = t?.base ? `${t.group}: ${t.base} min each${t.inc ? `, plus ${t.inc} sec a move` : ''}` : '';
 }
-$('themes').innerHTML = THEMES.map(t => `<label title="${t.name}"><input type="radio" name="theme" value="${t.id}"><span><i style="background:linear-gradient(135deg,${t.light} 50%,${t.dark} 50%)"></i>${t.name}</span></label>`).join('');
-menu.addEventListener('change', e => { if (e.target.name === 'view' || e.target.name === 'theme') { opt[e.target.name] = e.target.value; look(); store.set({ ...store.get(), opt }); } });
-menu.addEventListener('close', () => { opt.sound = $('sfx').checked; opt.coach = $('coach').checked; setSound(opt.sound); store.set({ ...store.get(), opt }); if (lesson < 0) refresh(); });
-$('play').onclick = () => { opt.foe = +document.querySelector('[name=foe]:checked').value; opt.tc = document.querySelector('[name=tc]:checked')?.value || 'none'; opt.shuffle = !!+document.querySelector('[name=setup]:checked').value; opt.sound = $('sfx').checked; opt.coach = $('coach').checked; menu.close(); start(); };
+function openMenu() {
+  choose1('foe', opt.foe); choose1('setup', +opt.shuffle); choose1('tc', opt.tc); choose1('side', opt.side); menuNotes();
+  $('resume').hidden = lesson < 0 && (!!over || !past.length); $('play').textContent = $('resume').hidden ? 'Play' : 'Start a new game'; menu.showModal(); menu.scrollTop = 0;
+}
+function openSettings() {
+  choose1('view', opt.view); choose1('theme', opt.theme); $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
+  $('record').innerHTML = LEVEL.map((n, i) => `<tr><th scope="row">${n}</th>${(stats[i] || [0, 0, 0]).map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
+  settings.showModal(); settings.scrollTop = 0;
+}
+$('tcs').innerHTML = TCS.map(t => `<label><input type="radio" name="tc" value="${t.id}"><span>${t.base ? (t.inc ? `${t.base} | ${t.inc}` : `${t.base} min`) : 'None'}</span></label>`).join('');
+$('themes').innerHTML = THEMES.map(t => `<label><input type="radio" name="theme" value="${t.id}"><span><i style="background:conic-gradient(${t.dark} 25%,${t.light} 0 50%,${t.dark} 0 75%,${t.light} 0)"></i>${t.name}</span></label>`).join('');
+for (const im of document.querySelectorAll('[data-pic]')) im.src = view.iconURL(+im.dataset.pic);
+menu.addEventListener('change', menuNotes);
+settings.addEventListener('change', () => { // settings apply at once
+  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; opt.view = chosen('view'); opt.theme = chosen('theme');
+  setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
+});
+$('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = () => settings.close();
+$('play').onclick = () => { opt.foe = +chosen('foe'); opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
 $('resume').onclick = () => menu.close();
 $('learn').onclick = () => { menu.close(); startLesson(0); };
-$('rulesB').onclick = showRules; $('rulesM').onclick = showRules; $('rulesX').onclick = () => $('rules').close();
-$('undo').onclick = undo; $('tip').onclick = help; $('again').onclick = () => { start(); }; $('back').onclick = undo;
-$('reset').onclick = () => { $('next').classList.remove('go'); startLesson(lesson); };
-$('next').onclick = () => { $('next').classList.remove('go'); if (lesson + 1 < LESSONS.length) startLesson(lesson + 1); else { start(); openMenu(); } };
+$('rulesM').onclick = showRules; $('rulesX').onclick = () => $('rules').close();
+$('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = copyMoves;
+$('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
+$('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
+$('quit').onclick = () => {
+  if (over || !past.length) return;
+  $('aT').textContent = solo() ? 'Resign this game?' : 'End this game?'; $('aS').textContent = solo() ? 'The computer wins, and it goes on your record.' : `If ${SIDE[g.turn]} resigns, ${SIDE[-g.turn]} wins.`;
+  $('askYes').textContent = solo() ? 'Resign' : `${SIDE[g.turn]} resigns`; $('askDraw').hidden = solo(); $('ask').showModal();
+};
+$('askNo').onclick = () => $('ask').close();
+$('askYes').onclick = () => { $('ask').close(); giveUp(solo() ? -me : -g.turn, 'resign'); };
+$('askDraw').onclick = () => { $('ask').close(); giveUp(0, 'agreed'); };
+$('leave').onclick = leaveLesson; $('reset').onclick = () => startLesson(lesson);
+$('next').onclick = () => { if (lesson + 1 < LESSONS.length) return startLesson(lesson + 1); leaveLesson(); openMenu(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d !== promoDialog) d.close(); });
 for (const b of promoDialog.querySelectorAll('button[value]')) b.onclick = () => promoDialog.close(b.value);
 
@@ -312,10 +446,10 @@ const wants = s => picked >= 0 && targets.some(t => t.s === s);
 cv.addEventListener('pointerdown', e => {
   if (e.button || down) return; const s = view.pick(e.clientX, e.clientY, wants);
   cursor = -1; down = { id: e.pointerId, x: e.clientX, y: e.clientY, s, drag: false }; cv.setPointerCapture(e.pointerId);
-  if (!busy && !over && human() && s >= 0 && g.b[s] * g.turn > 0 && s !== picked) { select(s); down.fresh = true; }
+  if (looking < 0 && !busy && !over && human() && s >= 0 && g.b[s] * g.turn > 0 && s !== picked) { select(s); down.fresh = true; }
 });
 cv.addEventListener('pointermove', e => {
-  if (!down) { if (e.pointerType === 'mouse') { const s = view.pick(e.clientX, e.clientY, wants); cv.style.cursor = !busy && !over && human() && s >= 0 && (g.b[s] * g.turn > 0 || wants(s)) ? 'pointer' : ''; } return; }
+  if (!down) { if (e.pointerType === 'mouse') { const s = view.pick(e.clientX, e.clientY, wants); cv.style.cursor = looking < 0 && !busy && !over && human() && s >= 0 && (g.b[s] * g.turn > 0 || wants(s)) ? 'pointer' : ''; } return; }
   if (e.pointerId !== down.id || busy || picked < 0 || down.s !== picked) return;
   if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.drag = true;
   if (down.drag) view.drag(e.clientX, e.clientY);
@@ -334,30 +468,39 @@ addEventListener('keydown', e => {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (step) {
     e.preventDefault(); cv.focus();
-    const x = cursor < 0 ? 4 : E.X(cursor) + step[0], y = cursor < 0 ? 1 : E.Y(cursor) + step[1];
+    const k = upside ? -1 : 1, x = cursor < 0 ? 4 : E.X(cursor) + k * step[0], y = cursor < 0 ? (upside ? 6 : 1) : E.Y(cursor) + k * step[1];
     cursor = E.at(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))); const p = g.b[cursor];
     refresh($('say').classList.contains('alert') ? $('say').textContent : '');
     $('live').textContent = `${E.name(cursor)}, ${p ? SIDE[Math.sign(p)] + ' ' + pieceName(p) : 'empty'}${wants(cursor) ? ', you can move here' : ''}`;
   } else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === cv) { e.preventDefault(); tap(cursor); }
-  else if (e.key === 'Escape') { clear(); pre = null; prePick = -1; preTargets = []; refresh(); } else if (e.key === 'u') undo(); else if (e.key === 'h') help();
+  else if (e.key === 'Escape') { if (looking >= 0) return live(); clear(); pre = null; prePick = -1; preTargets = []; refresh(); } else if (e.key === 'u') undo(); else if (e.key === 'h') help(); else if (e.key === 'f' && lesson < 0) $('turnB').click(); else if (e.key === '[') lookAt(now() - 1); else if (e.key === ']') lookAt(now() + 1);
 });
 
 // ---------- layout ----------
 $('coords').innerHTML = [...'abcdefghij'].map(c => `<span>${c}</span>`).join('') + [...'12345678'].map(c => `<span>${c}</span>`).join('');
+// How far the board reaches on screen, from the heads of the far pieces to the near rim.
+const edges = () => view.flatView() ? [view.screenAt(0, -H / 2 - .45)[1], view.screenAt(0, H / 2 + .45)[1]] : [Math.min(view.screenAt(0, -H / 2 - .4)[1], view.screenAt(0, .5 - H / 2, 1.75)[1]), view.screenAt(0, H / 2 + .5)[1]];
 function layout() {
-  const top = $('top').getBoundingClientRect(), wide = innerWidth > innerHeight * 1.15 && innerWidth > 720;
+  const wide = innerWidth > innerHeight * 1.15 && innerWidth > 720, plTop = $('plTop'), plBot = $('plBot'), moves = $('moves');
   document.body.classList.toggle('wide', wide);
-  const room = clock && lesson < 0 ? 46 : 0; // space above and below the board for the clocks
-  view.fit(wide ? { l: 30, r: top.left - 24, t: 30 + room, b: innerHeight - 30 - room } : { l: 6, r: innerWidth - 6, t: top.bottom + 8 + room, b: $('bar').getBoundingClientRect().top - 8 - room });
-  if (room) { // Black's clock above the board's right corner, White's below it
-    const up = view.flatView() ? view.screenAt(W / 2, -H / 2 - .62) : view.screenAt(W / 2, -H / 2 - .1, 1.4), down = view.screenAt(W / 2, H / 2 + .55);
-    for (const [el, [x, y], above] of [[$('clkTop'), up, true], [$('clkBot'), down, false]]) {
-      el.style.left = Math.round(Math.min(innerWidth - 8, x) - el.offsetWidth) + 'px'; el.style.top = Math.round(above ? Math.max(4, y - el.offsetHeight - 4) : y + 2) + 'px';
-    }
+  const top = $('top').getBoundingClientRect().bottom, bar = $('bar').getBoundingClientRect().top;
+  if (wide) {
+    for (const el of [plTop, plBot, moves]) el.style.top = el.style.height = ''; moves.style.visibility = '';
+    view.fit({ l: 30, r: $('side').getBoundingClientRect().left - 24, t: 24, b: innerHeight - 24 });
+  } else if (lesson >= 0) view.fit({ l: 4, r: innerWidth - 4, t: top + 8, b: bar - 8 });
+  else {
+    const strip = 42, gap = 8, row = bar - top > 330 ? 44 : 0; // no room for the move list on a very short window
+    const box = { l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - (row && row + gap) - strip - 6 };
+    view.fit(box); let [a, z] = edges();
+    const spare = row ? Math.max(0, Math.min(56, Math.floor(a - box.t + box.b - z))) : 0; // height the board can't use goes to the move list
+    if (spare) { view.fit({ ...box, b: box.b - spare }); [a, z] = edges(); }
+    plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
+    moves.style.visibility = row ? '' : 'hidden'; moves.style.top = Math.round(z + 6 + strip + gap) + 'px'; moves.style.height = row + spare + 'px';
   }
-  const c = cell(), labels = $('coords').children, fs = Math.max(11, Math.min(15, c * .3));
+  scrollList();
+  const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, fs = Math.max(11, Math.min(15, c * .3));
   for (let i = 0; i < labels.length; i++) {
-    const [x, y] = i < W ? view.screenAt(i - (W - 1) / 2, H / 2 + .32) : view.screenAt(-W / 2 - .3, (H - 1) / 2 - (i - W));
+    const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W)));
     labels[i].style.fontSize = fs + 'px'; labels[i].style.transform = `translate(${Math.round(x - labels[i].offsetWidth / 2)}px,${Math.round(y - labels[i].offsetHeight / 2)}px)`;
   }
 }
@@ -380,10 +523,12 @@ async function updates() {
 updates();
 
 // ---------- boot: pick up where this player left off ----------
-sync(); look();
+setSound(opt.sound); look();
 if (saved.game?.b?.length === S) {
-  resumable = true; g = { ...saved.game, b: Int8Array.from(saved.game.b) }; if (!g.start) begin(g); view.setBoard(g.b);
+  g = { ...saved.game, b: Int8Array.from(saved.game.b) }; me = solo() && saved.me === -1 ? -1 : 1; swapped = !!saved.swapped; counted = !!saved.counted;
+  const back = g.start && g.uci ? retrace(g) : null; if (back) ({ past, last } = back); else begin(g);
+  face(); view.setBoard(g.b);
   if (saved.clock) clock = { ...saved.clock, since: performance.now() }; // the clock pauses while the game is closed
   refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer();
 } else { view.setBoard(g.b); refresh(); layout(); openMenu(); }
-window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: (fen) => { start(); g = begin(E.fromFEN(fen)); view.setBoard(g.b); refresh(); }, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };
+window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };

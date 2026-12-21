@@ -1,21 +1,26 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kingdom Chess</title>
-<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at three levels or a friend on one device, with a tutorial, hints, undo and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
+<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at four levels, as White or Black, or a friend on one device, with a tutorial, hints, undo, a move list and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
 <style>
 @font-face{font-family:Fredoka;font-weight:400;font-display:swap;src:url(vendor/fonts/fredoka-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(vendor/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(vendor/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(vendor/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:light;--ink:#1d1747;--soft:#4d4778;--card:#fffdf7;--sun:#ffd23f;--violet:#4b2fc4}
+/* ink: text. soft: quieter text. card: panels. tint: buttons and choices. sun: the main action. violet: what is chosen. */
+:root{color-scheme:light;--ink:#1d1747;--soft:#4d4778;--card:#fffdf7;--tint:#ece7fb;--tint2:#ded6f8;--sun:#ffd23f;--sun2:#d79f00;--violet:#4b2fc4;--alert:#b51f0c;--focus:#1d1747;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+[data-theme=night]{color-scheme:dark;--ink:#f3f0ff;--soft:#bdb6ea;--card:#262152;--tint:#383173;--tint2:#453d8a;--violet:#7a62f0;--alert:#ff9d8c;--focus:#fff}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;color:var(--ink);font:500 16px/1.35 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;background:#7cc8f5}
 button,input{font:inherit;color:inherit}[hidden]{display:none!important}
-button{min-height:46px;border:0;border-radius:14px;padding:0 16px;background:#ece7fb;cursor:pointer;font-weight:600;touch-action:manipulation}
-button:hover{background:#ded6f8}button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
-.go{background:var(--sun);box-shadow:0 3px 0 #d79f00}.go:hover{background:#ffdc66}
-:focus-visible{outline:3px solid #1d1747;outline-offset:2px}canvas:focus-visible{outline:0}
+button{min-height:46px;border:0;border-radius:14px;padding:0 16px;background:var(--tint);cursor:pointer;font-weight:600;touch-action:manipulation}
+@media(hover:hover){button:hover{background:var(--tint2)}.go:hover{background:#ffdc66}}
+button:active{transform:translateY(1px)}button:disabled{opacity:.4;cursor:default}
+.go{background:var(--sun);color:#1d1747;box-shadow:0 3px 0 var(--sun2)}.go:active{transform:translateY(3px);box-shadow:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}canvas:focus-visible{outline:0}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
@@ -25,83 +30,121 @@ button:hover{background:#ded6f8}button:active{transform:translateY(1px)}button:d
 #coords span{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;color:#fff;text-shadow:0 1px 3px #3b2a1c;line-height:1}
 </style>
 <div id="sky" aria-hidden="true"></div>
-<canvas id="board" tabindex="0" role="application" aria-label="Chessboard, 10 squares across and 8 deep. Arrow keys move the cursor, Enter picks a piece or a square, U undoes, H gives a hint."></canvas>
+<canvas id="board" tabindex="0" role="application" aria-label="Chessboard, 10 squares across and 8 deep. Arrow keys move the cursor, Enter picks a piece or a square, U undoes, H gives a hint, F turns the board, and the square bracket keys step through the moves."></canvas>
 <div id="coords" aria-hidden="true"></div>
 
 <style>
-#top,#bar{position:fixed;left:12px;right:12px;background:var(--card);border-radius:20px;box-shadow:0 6px 24px #130c4a40}
-#top{top:12px;padding:10px 10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
-h1{font-size:21px;line-height:1.15;font-weight:700;margin:0}
+/* Phones: the status on top, a strip for each player against the board's edges, the moves, then the buttons.
+   The message keeps one height, so the board never shifts under a finger.
+   layout() in game.js places the strips and the moves. Wide windows: the same parts stacked in one side panel. */
+#side{display:contents}
+#top,#bar,.pl,#moves{position:fixed;left:calc(10px + var(--sl));right:calc(10px + var(--sr))}
+#top{top:calc(10px + var(--st));padding:10px 16px 12px;background:var(--card);border-radius:20px}
+h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 #turn::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#999;vertical-align:-1px}
-#turn[data-side="1"]::before{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#turn[data-side="-1"]::before{background:#2b2d46}
-#right{display:flex;gap:10px;align-items:center}#score{display:flex;gap:8px;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-#score span{display:flex;align-items:center;gap:5px}#score i{width:11px;height:15px;border-radius:6px 6px 2px 2px;background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#score span+span i{background:#2b2d46;box-shadow:none}
-#upd{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;text-decoration:none;color:var(--ink);font-weight:600}
-#say{grid-column:1/-1;margin:0;font-size:15px;color:var(--soft);min-height:2.7em}#say.alert{color:#b51f0c;font-weight:600}
-#bar{bottom:12px;padding:10px}#tools,#lessonbar,#endb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#lessonbar,#endb{grid-template-columns:repeat(2,minmax(0,1fr))}
-#bar button{padding:0 8px}
-#end{text-align:center;padding:4px 6px 12px}#end h2{margin:0;font-size:28px;line-height:1.1}#end p{margin:4px 0 12px;color:var(--soft);font-size:15px}
-.wide #top,.wide #bar{left:auto;right:28px;width:300px}
-.wide #top{top:calc(50% - 170px);padding:18px 20px;grid-template-columns:minmax(0,1fr)}.wide #right{order:3;justify-content:space-between;margin-top:8px}.wide h1{font-size:27px}.wide #say{font-size:17px;min-height:5.4em;margin-top:4px}
-.wide #bar{bottom:auto;top:calc(50% + 100px)}
-@media(max-height:480px){.wide #top{top:14px}.wide #bar{top:auto;bottom:14px}.wide #say{min-height:0;font-size:15px}.wide #end p{display:none}}
-.clk{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#fffdf7e6;box-shadow:0 3px 12px #130c4a33;font-size:15px;font-weight:600;color:var(--soft);min-width:128px}
-.clk b{margin-left:auto;font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}.clk i{width:12px;height:12px;border-radius:50%;background:#2b2d46}#clkBot i{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}
-.clk.on{background:#fff;outline:3px solid var(--violet)}.clk.low b{color:#c8102e}.clk.low.on{background:#ffe3e3}
+#turn[data-side="1"]::before{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#turn[data-side="-1"]::before{background:#2b2d46;box-shadow:0 0 0 1px #fff6}
+#say{margin:2px 0 0;font-size:15px;color:var(--soft);height:2.7em;overflow:auto}.plain #say{height:auto;min-height:2.7em}#say.alert{color:var(--alert);font-weight:600}
+#upd{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:8px}
+
+.pl{display:flex;align-items:center;gap:8px;height:42px;padding:0 6px 0 4px;border-radius:14px;background:var(--card)}
+.pl img{width:34px;height:34px;object-fit:contain;flex:none}.pl .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.pl .won{display:flex;align-items:center;flex:1 1 0;overflow:hidden;height:26px}.pl .won img{width:22px;height:22px;margin-right:-10px}.pl .won img.gap{margin-left:7px}.pl .won b{margin-left:14px;font-size:14px;color:var(--soft)}
+.pl .many img{margin-right:-15px}.pl .many img.gap{margin-left:4px}.pl .many b{margin-left:18px}[data-theme=night] :is(.pl,dialog) img{filter:drop-shadow(0 0 1px #d9d3ff) drop-shadow(0 0 1px #d9d3ff)}
+.pl .clk{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 10px;border-radius:10px;background:var(--tint)}
+.pl.on{box-shadow:0 0 0 3px var(--violet)}.pl.on .clk{background:var(--violet);color:#fff}.pl .clk.low{color:var(--alert)}.pl.on .clk.low{background:#c8102e;color:#fff}
+
+#moves{display:flex;gap:6px;align-items:stretch;padding:5px;border-radius:14px;background:var(--card)}
+#moves>button{flex:none;width:44px;min-height:0;padding:0;border-radius:10px;display:grid;place-items:center}
+#list{flex:1;overflow:auto;margin:0;padding:0;list-style:none;align-content:start;display:flex;flex-wrap:wrap;gap:0 4px;scrollbar-width:thin}
+#list li{display:flex;align-items:center;font-size:15px;color:var(--soft);height:34px;gap:2px;font-weight:400}#list li button{min-height:32px;padding:0 6px;border-radius:8px;background:none;color:var(--ink);font-weight:500}
+#list li button[aria-current]{background:var(--violet);color:#fff}#list .none{padding-left:4px}
+
+#bar{bottom:calc(10px + var(--sb));padding:8px;background:var(--card);border-radius:20px}
+#tools,#lessonbar,#endb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#lessonbar{grid-template-columns:repeat(3,minmax(0,1fr))}#endb{grid-template-columns:repeat(4,auto)}#endb button{font-size:15px}.wide #endb{grid-template-columns:repeat(2,minmax(0,1fr))}.wide #endb .full{grid-column:1/-1}
+#bar button{padding:0 4px}#tools button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;font-size:13px;line-height:1.1}
+#end{text-align:center;padding:4px 4px 2px}#end h2{margin:0;font-size:27px;line-height:1.1}#end p{margin:4px 0 0;color:var(--soft);font-size:15px}#endR{font-weight:600}#endb{margin-top:12px}
+
+.wide #side{position:fixed;display:flex;flex-direction:column;gap:10px;top:calc(20px + var(--st));bottom:calc(20px + var(--sb));right:calc(20px + var(--sr));width:320px}
+.wide #top,.wide #bar,.wide .pl,.wide #moves{position:static}
+.wide #top{padding:16px 18px}.wide h1{font-size:27px}.wide #say{font-size:16px;height:auto;min-height:4.05em;margin-top:4px}
+.wide .pl{height:50px;flex:none}.wide #moves{flex:1 1 0;min-height:48px;height:auto!important}
+.wide #moves{display:grid;grid-template:minmax(0,1fr) 38px/1fr 1fr}.wide #list{grid-area:1/1/2/3;display:block}.wide #moves>button{width:auto}.wide #list li{display:grid;grid-template-columns:34px 1fr 1fr;padding-left:6px}.wide #list .none{display:block;line-height:34px}.wide #list li button{text-align:left;padding:0 10px}
+.wide.plain #side{justify-content:center}
+@media(max-height:480px){.wide #side{gap:6px;top:8px;bottom:8px;width:290px}.wide #top{padding:8px 14px}.wide h1{font-size:20px}.wide #say{min-height:2.7em;font-size:14px;margin:0}.wide .pl{height:36px}.wide .pl>img{width:28px;height:28px}.wide #tools button{min-height:46px}.wide #endS,.wide.ended #moves{display:none}}
+@media(max-width:350px){#say{height:4.05em}#tools button{font-size:12px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
+<main id="side">
 <header id="top"><h1 id="turn">Kingdom Chess</h1>
-<div id="right"><div id="score" aria-label="Pieces left"><span title="White pieces left"><i></i><b id="nW">20</b></span><span title="Black pieces left"><i></i><b id="nB">20</b></span></div><button id="menuB">Menu</button></div>
 <p id="say" aria-live="polite">Setting up the board…</p>
 <a id="upd" class="go" href="#" target="_blank" rel="noopener" hidden></a></header>
+<div class="pl" id="plTop"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
+<section id="moves" aria-label="Moves"><button id="prev" aria-label="Look at the move before"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><ol id="list"></ol><button id="fwd" aria-label="Look at the move after"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></section>
+<div class="pl" id="plBot"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
 <section id="bar" aria-label="Game controls">
-<div id="end" hidden><h2 id="endT"></h2><p id="endS"></p><div id="endb"><button id="back">Undo last</button><button id="again" class="go">Play again</button></div></div>
-<div id="tools"><button id="undo">Undo</button><button id="tip">Hint</button><button id="rulesB">Rules</button></div>
-<div id="lessonbar" hidden><button id="reset">Reset</button><button id="next">Next</button></div>
-</section>
+<div id="end" hidden><h2 id="endT"></h2><p id="endS"></p><p id="endR"></p><div id="endb"><button id="endMenu">Menu</button><button id="copy">Copy moves</button><button id="back">Take back</button><button id="again" class="go">Play again</button></div></div>
+<div id="tools"><button id="menuB"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><button id="undo"><svg class="i" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 010 11H9"/></svg>Undo</button><button id="tip"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15A6.5 6.5 0 1115.5 15c-.6.5-.5 1-.5 0H9c0 1 .1.5-.5 0z"/></svg>Hint</button><button id="turnB"><svg class="i" viewBox="0 0 24 24"><path d="M7 20V5M3.5 8.5L7 5l3.5 3.5M17 4v15M13.5 15.5L17 19l3.5-3.5"/></svg>Turn</button><button id="quit"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v9c-5 2-8-2.5-12 0"/></svg>Resign</button></div>
+<div id="lessonbar" hidden><button id="leave">Leave</button><button id="reset">Try again</button><button id="next">Next</button></div>
+</section></main>
 <div id="live" class="sr" aria-live="polite"></div>
-<div class="clk" id="clkTop" hidden><i></i><span></span><b>0:00</b></div><div class="clk" id="clkBot" hidden><i></i><span></span><b>0:00</b></div>
 
 <style>
-dialog{border:0;border-radius:26px;padding:22px;background:var(--card);color:var(--ink);width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 20px 60px #0d073d80}
+dialog{border:0;border-radius:26px;padding:20px;background:var(--card);color:var(--ink);width:min(460px,calc(100vw - 20px));max-height:calc(100dvh - 20px - var(--st) - var(--sb));overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 60px #0d073d80}
 dialog::backdrop{background:#1a145599}
-dialog h2{font-size:34px;line-height:1.02;font-weight:700;margin:0 0 6px}dialog h3{font-size:19px;margin:18px 0 6px}dialog p{margin:0 0 10px;color:var(--soft);font-weight:400;font-size:16px}
-fieldset{border:0;margin:12px 0 0;padding:0}legend{padding:0 0 6px;font-weight:600;font-size:15px}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.seg label{position:relative;cursor:pointer}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.seg span{display:grid;align-content:center;padding:9px 12px;min-height:48px;border-radius:14px;background:#f1edfc;font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
-.seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#e9e2ff}.seg input:focus-visible+span{outline:3px solid #1d1747;outline-offset:2px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}#play{width:100%;min-height:56px;font-size:20px;margin-top:16px}#rulesM:has(+[hidden]){grid-column:1/-1}
-.sw{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.sw span{grid-auto-flow:column;justify-content:start;align-items:center;gap:8px}.sw i{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px #0002}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}dialog[open]{animation:pop .2s ease-out}
+dialog h2{font-size:32px;line-height:1.05;font-weight:700;margin:0 0 6px}dialog h3{font-size:19px;margin:18px 0 6px}dialog p{margin:0 0 10px;color:var(--soft);font-weight:400;font-size:16px}
+fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 0 6px;font-weight:600;font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(4,minmax(0,1fr))}.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.seg label{position:relative;cursor:pointer}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;align-content:center;height:100%;padding:8px 12px;min-height:46px;border-radius:14px;background:var(--tint);font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.three span,.four span,.five span{text-align:center;justify-items:center;padding:8px 2px}
+.seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#ece6ff}.seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.foes img{width:58px;height:58px;margin:-2px 0 2px;object-fit:contain}.foes .full span{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 12px}.foes .full img{width:38px;height:38px;margin:0 -6px 0 0}
 .seg .full{grid-column:1/-1}.note{margin:8px 0 0!important}
-#tcs{display:grid;gap:8px}#tcs label{position:relative;display:inline-block;margin:0 6px 6px 0;cursor:pointer}#tcs input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-#tcs span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:12px;background:#f1edfc;font-weight:600;white-space:nowrap}#tcs input:checked+span{background:var(--violet);color:#fff}#tcs input:focus-visible+span{outline:3px solid #1d1747;outline-offset:2px}
-.tcg small{display:block;font-size:13px;color:var(--soft);font-weight:500;margin:0 0 4px}.tcg div{display:flex;flex-wrap:wrap}
-.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;font-weight:500}.chk input{width:22px;height:22px;accent-color:var(--violet);flex:none}
+#mast{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-4px 0 0}#mast img{width:74px;height:74px;object-fit:contain;flex:none}#mast h2{text-align:center;margin:0;font-size:33px;outline:0}#mast img:last-child{transform:scaleX(-1)}
+#dock{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:10px 20px 18px;background:var(--card);border-radius:0 0 26px 26px;box-shadow:0 -10px 14px -12px #0d073d59}
+#play{width:100%;min-height:56px;font-size:21px}#dock .two{margin-top:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.trio{grid-template-columns:repeat(3,minmax(0,1fr))}.trio button{padding:0 4px}
+#resume{width:100%;margin-top:8px}
+.sw span{grid-auto-flow:column;justify-content:start;align-items:center;gap:8px}.sw i{width:26px;height:26px;border-radius:7px;box-shadow:inset 0 0 0 1px #0003}
+.chk{display:flex;gap:12px;align-items:center;min-height:48px;font-size:16px;font-weight:500;cursor:pointer}.chk span{flex:1}.chk small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.chk input{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:14px;margin:0;background:#8d87b5;flex:none;position:relative;cursor:pointer;transition:background .15s}.chk input::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.chk input:checked{background:var(--violet)}.chk input:checked::before{transform:translateX(20px)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 4px;font-weight:500}th:first-child{text-align:left}thead th{font-size:13px;font-weight:400;color:var(--soft)}tbody tr{border-top:1px solid var(--tint2)}
 ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--soft)}li b{font-weight:600;color:var(--ink)}
 #guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#guide figure{margin:0;padding:8px;background:#f4f1fb;border-radius:14px}#guide svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto 6px;border-radius:6px}#guide img{display:block;width:64px;height:64px;margin:-4px auto 2px}
+#guide figure{margin:0;padding:8px;background:var(--tint);border-radius:14px}#guide svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto 6px;border-radius:6px}#guide img{display:block;width:64px;height:64px;margin:-4px auto 2px}
 #guide figcaption{font-size:14px;line-height:1.3;color:var(--soft);font-weight:400}#guide figcaption b{display:block;color:var(--ink);font-weight:600;font-size:16px}
 .key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--soft);font-weight:400;margin:8px 0 0}
 .small{font-size:14px!important}
-#promo{width:min(360px,calc(100vw - 24px))}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:60px;display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 10px}#promo img{width:44px;height:44px;flex:none}
+#promo,#ask{width:min(360px,calc(100vw - 24px))}#ask h2{font-size:26px}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:60px;display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 10px}#promo img{width:44px;height:44px;flex:none}
 </style>
-<dialog id="menu" aria-labelledby="mT"><h2 id="mT" tabindex="-1" autofocus style="outline:0">Kingdom Chess</h2>
-<p>Chess with a Unicorn and a Dragon. You play White.</p>
-<button id="learn" class="go" style="width:100%">Learn in 1 minute</button>
-<fieldset><legend>Play against</legend><div class="seg">
-<label><input type="radio" name="foe" value="0" id="f0"><span>Easy</span></label><label><input type="radio" name="foe" value="1" id="f1"><span>Medium</span></label>
-<label><input type="radio" name="foe" value="2" id="f2"><span>Hard</span></label><label><input type="radio" name="foe" value="3" id="f3"><span>Master</span></label>
-<label class="full"><input type="radio" name="foe" value="4" id="f4"><span>A friend on this device</span></label></div>
+<dialog id="menu" aria-labelledby="mT"><div id="mast"><img data-pic="7" alt=""><h2 id="mT" tabindex="-1" autofocus>Kingdom Chess</h2><img data-pic="-8" alt=""></div>
+<button id="resume">Keep playing</button>
+<fieldset><legend>Play against</legend><div class="seg four foes">
+<label><input type="radio" name="foe" value="0"><span><img data-pic="-1" alt="">Easy</span></label><label><input type="radio" name="foe" value="1"><span><img data-pic="-2" alt="">Medium</span></label>
+<label><input type="radio" name="foe" value="2"><span><img data-pic="-4" alt="">Hard</span></label><label><input type="radio" name="foe" value="3"><span><img data-pic="-5" alt="">Master</span></label>
+<label class="full"><input type="radio" name="foe" value="4"><span><img data-pic="6" alt=""><img data-pic="-6" alt="">&nbsp; A friend on this device</span></label></div>
 <p class="small note" id="engineNote">Checking for the strong engine…</p></fieldset>
-<fieldset><legend>Clock</legend><div id="tcs"></div></fieldset>
+<fieldset id="sideF"><legend>You play</legend><div class="seg three">
+<label><input type="radio" name="side" value="w"><span>White</span></label><label><input type="radio" name="side" value="r"><span>Surprise me</span></label><label><input type="radio" name="side" value="b"><span>Black</span></label></div></fieldset>
+<fieldset><legend>Clock <small id="tcNote" style="font-weight:400;color:var(--soft)"></small></legend><div class="seg five" id="tcs"></div></fieldset>
 <fieldset><legend>Starting setup</legend><div class="seg">
-<label><input type="radio" name="setup" value="0" id="s0"><span>Classic<small>The same every game</small></span></label><label><input type="radio" name="setup" value="1" id="s1"><span>Shuffle<small>New back row every game</small></span></label></div></fieldset>
-<fieldset><legend>Board</legend><div class="seg"><label><input type="radio" name="view" value="3d" id="v3"><span>3D<small>Tilted, with shadows</small></span></label><label><input type="radio" name="view" value="2d" id="v2"><span>2D<small>Flat, seen from above</small></span></label></div></fieldset>
+<label><input type="radio" name="setup" value="0"><span>Classic<small>The same every game</small></span></label><label><input type="radio" name="setup" value="1"><span>Shuffle<small>Mixed-up back row</small></span></label></div></fieldset>
+<div id="dock"><button id="play" class="go">Play</button>
+<div class="two trio"><button id="learn">Learn</button><button id="rulesM">Rules</button><button id="setB">Settings</button></div></div></dialog>
+
+<dialog id="settings" aria-labelledby="sT"><h2 id="sT" tabindex="-1" autofocus style="outline:0">Settings</h2>
+<fieldset><legend>Board</legend><div class="seg"><label><input type="radio" name="view" value="3d"><span>3D<small>Tilted, with shadows</small></span></label><label><input type="radio" name="view" value="2d"><span>2D<small>Flat, from above</small></span></label></div></fieldset>
 <fieldset><legend>Theme</legend><div class="seg sw" id="themes"></div></fieldset>
-<div class="two"><label class="chk" for="sfx"><input type="checkbox" id="sfx">Sound</label><label class="chk" for="coach"><input type="checkbox" id="coach">Show risky squares</label></div>
-<button id="play" class="go">Start new game</button>
-<div class="two"><button id="rulesM">Rules</button><button id="resume">Keep playing</button></div></dialog>
+<div style="margin-top:12px"><label class="chk"><span>Sound</span><input type="checkbox" id="sfx"></label>
+<label class="chk"><span>Show risky squares<small>Marks in orange where your piece could be captured</small></span><input type="checkbox" id="coach"></label>
+<label class="chk"><span>Turn the board for each player<small>When you play a friend on this device</small></span><input type="checkbox" id="spin"></label></div>
+<h3>Your record</h3>
+<table><thead><tr><th scope="col"><span class="sr">Level</span></th><th scope="col">Won</th><th scope="col">Drawn</th><th scope="col">Lost</th></tr></thead><tbody id="record"></tbody></table>
+<button id="setX" class="go" style="width:100%;margin-top:16px">Done</button></dialog>
+
+<dialog id="ask" aria-labelledby="aT"><h2 id="aT">Resign this game?</h2><p id="aS"></p>
+<div class="two" id="askb"><button id="askNo" autofocus>Keep playing</button><button id="askYes" class="go">Resign</button><button id="askDraw" style="grid-column:1/-1">Agree a draw</button></div></dialog>
 
 <dialog id="rules" aria-labelledby="rT"><h2 id="rT" tabindex="-1" autofocus style="outline:0">How to play</h2>
 <p>It’s chess on a wider board, 10 squares across, with two new pieces on each side: the Unicorn and the Dragon. Every normal chess rule applies, and White moves first.</p>
@@ -110,7 +153,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <h3>The pieces</h3>
 <div id="guide"></div>
 <p class="key"><span>● slides or steps</span><span>○ jumps over pieces</span><span>✕ captures only</span></p>
-<p class="small">Tip: the Unicorn has a pink mane, and the Dragon has green wings. The Menu has a flat 2D board too.</p>
+<p class="small">Tip: the Unicorn has a pink mane, and the Dragon has green wings. Settings has a flat 2D board too.</p>
 <h3>Special moves</h3>
 <ul><li><b>Castling.</b> If the king and a rook haven’t moved, the squares between them are empty and the king isn’t passing through check, the king moves three squares toward the rook, and the rook jumps to its other side.</li>
 <li><b>Promotion.</b> A pawn that reaches the far side becomes a Queen, Dragon, Unicorn, Rook, Bishop or Knight. You choose.</li>

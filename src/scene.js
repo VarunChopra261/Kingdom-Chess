@@ -13,10 +13,12 @@ const PAINT = {
   white: { 1: lin('#fbf5e8'), 2: lin('#d4a12c'), 3: lin('#2a1d12'), 4: lin('#e9b730'), 7: lin('#2f6bff') },
   black: { 1: lin('#383c62'), 2: lin('#c3cdea'), 3: lin('#0d0e1a'), 4: lin('#ffd23f'), 7: lin('#ff4f8b') },
 };
-export const place = s => new THREE.Vector3(s % W - (W - 1) / 2, 0, (H - 1) / 2 - ((s / W) | 0));
+// The board can be turned so that Black sits at the bottom. The camera stays put and the squares trade places.
+let turned = false;
+export const place = s => { const k = turned ? -1 : 1; return new THREE.Vector3(k * (s % W - (W - 1) / 2), 0, k * ((H - 1) / 2 - ((s / W) | 0))); };
 const size = p => Math.abs(p) === K ? 1.24 : 1.18;
 // Which way each piece faces. Horse heads turn their profile to the camera; the Dragon faces the opponent, wings spread.
-const facing = p => { const a = Math.abs(p); return a === D ? (p > 0 ? Math.PI / 2 : -Math.PI / 2) : a === N || a === U ? (p > 0 ? Math.PI - .55 : -.55) : 0; };
+const facing = p => { const a = Math.abs(p), near = p > 0 !== turned; return a === D ? (near ? Math.PI / 2 : -Math.PI / 2) : a === N || a === U ? (near ? Math.PI - .55 : -.55) : 0; };
 
 function geometry(name, paint) {
   const m = MESHES[name], g = new THREE.BufferGeometry(), p = Float32Array.from(new Int16Array(bytes(m.p)), v => v / m.s), c = new Uint8Array(bytes(m.c)), col = new Float32Array(p.length);
@@ -88,7 +90,7 @@ export function makeScene(canvas) {
   const geo = {};
   const shape = p => geo[(p > 0 ? 'w' : 'b') + Math.abs(p)] ??= geometry(NAMES[Math.abs(p)].toLowerCase(), PAINT[p > 0 ? 'white' : 'black']);
   function drawIcon(p) {
-    const rt = icons[p] ??= new THREE.WebGLRenderTarget(ICON, ICON, { samples: 4 });
+    const rt = icons[p] ??= new THREE.WebGLRenderTarget(ICON, ICON, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // mipmaps keep small pictures smooth
     rt.texture.colorSpace = THREE.SRGBColorSpace;
     const a = Math.abs(p), turn = a === N || a === U ? Math.PI - .35 : a === D ? -Math.PI / 2 + .25 : .35;
     for (const m of [iconMesh, iconEdge]) { m.geometry = shape(p); m.rotation.y = turn; }
@@ -100,7 +102,9 @@ export function makeScene(canvas) {
   }
   const allIcons = () => { for (const p of [1, 2, 3, 4, 5, 6, 7, 8]) { drawIcon(p); drawIcon(-p); } };
   // The picture as an image URL, for buttons and the rules
+  const urls = {};
   function iconURL(p) {
+    if (urls[p]) return urls[p];
     const rt = icons[p] || (drawIcon(p), icons[p]), px = new Uint8Array(ICON * ICON * 4);
     gl.readRenderTargetPixels(rt, 0, 0, ICON, ICON, px);
     const cv = document.createElement('canvas'); cv.width = cv.height = ICON; const ctx = cv.getContext('2d'), img = ctx.createImageData(ICON, ICON);
@@ -108,7 +112,7 @@ export function makeScene(canvas) {
       const i = (ICON - 1 - y) * ICON * 4 + x, o = y * ICON * 4 + x, a = px[i + 3] / 255 || 1;
       img.data[o] = px[i] / a; img.data[o + 1] = px[i + 1] / a; img.data[o + 2] = px[i + 2] / a; img.data[o + 3] = px[i + 3];
     }
-    ctx.putImageData(img, 0, 0); return cv.toDataURL();
+    ctx.putImageData(img, 0, 0); return urls[p] = cv.toDataURL();
   }
 
   // ---- pieces: each is a group holding the 3D model, its outline, and a flat picture for the 2D board ----
@@ -129,6 +133,15 @@ export function makeScene(canvas) {
   }
   const show3d = o => { o.children[0].visible = o.children[1].visible = !flat; o.children[2].visible = flat; };
   function setBoard(b) { for (const o of pieces.values()) scene.remove(o); pieces.clear(); b.forEach((p, s) => p && spawn(s, p)); dirty(); }
+
+  // ---- which side sits at the bottom ----
+  function setTurned(v) {
+    if (v === turned) return;
+    lift(null); turned = v;
+    for (const t of tiles) { const y = t.position.y; t.position.copy(place(t.userData.s)); t.position.y = y; }
+    for (const o of pieces.values()) { o.position.copy(place(o.userData.s)); dress(o, o.userData.p); }
+    dirty();
+  }
 
   // ---- 2D or 3D ----
   function setView(v) {
@@ -212,7 +225,7 @@ export function makeScene(canvas) {
       return dirty();
     }
     cam3.aspect = w / h; cam3.clearViewOffset();
-    const tilt = h > w * 1.2 ? 1.24 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const tilt = h > w * 1.2 ? 1.12 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     let d = 40, q;
     for (let i = 0; i < 12; i++) {
       cam3.position.copy(dir).multiplyScalar(d); cam3.lookAt(0, 0, 0); cam3.updateMatrixWorld(); cam3.updateProjectionMatrix();
@@ -252,5 +265,5 @@ export function makeScene(canvas) {
     dirty();
   }
   const cheer = side => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => burst(new THREE.Vector3((i - 2) * 2.2, 1.5, (i % 2) * 3 - 1.5), side > 0 ? colorsOf(1) : side < 0 ? colorsOf(-1) : ['#ffffff', '#ffd23f'], 26), i * 220));
-  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setTheme, iconURL };
+  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setTheme, setTurned, iconURL };
 }

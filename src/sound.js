@@ -14,6 +14,7 @@ const SOUNDS = {
   take: () => { tone(160, 0, .16, .24, 'triangle', 70); tone(660, .03, .12, .08); },
   danger: () => { tone(440, 0, .13, .1); tone(370, .14, .2, .1); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .34, .12)),
+  draw: () => [440, 440].forEach((f, i) => tone(f, i * .18, .3, .1)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, i * .17, .34, .1)),
 };
 export function sound(name) {

@@ -10,12 +10,16 @@ Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr
 1. Run `bash scripts/check.sh`. Stop and fix anything it lists.
 2. Start the game: `npx -y serve -l 5173 .` and open http://localhost:5173. There's no test data to seed: the menu opens on a new game. The game is saved in localStorage under `kingdom-chess-v1`, so clear it to start fresh.
 3. In a 375×667 touch viewport, and again at 1280×720:
-   - Tap **Learn in 1 minute** and finish all four lessons.
+   - Tap **Learn** and finish all four lessons.
    - Start a **Shuffle** game against **Easy** and play three turns by tapping, then one by dragging a piece.
    - Use the arrow keys and Enter to make one move on desktop.
-   - Press **Undo** and **Hint**, then reload and check the game is still there.
+   - Press **Undo** and **Hint**, then reload and check the game is still there and **Undo** still works. Do **Undo** against **Master** too: it must be your move afterwards.
+   - Start a game as **Black**: the board turns and the computer moves first.
+   - Press the arrows by the move list to look back, then tap the board to return.
+   - Open **Learn** in the middle of a game, then **Leave**: the game must come back.
+   - **Resign** and check the result, then **Take back** and **Play again**.
 4. Check every square can be tapped. `window.FF` is exposed for this. In the browser console:
    `[...Array(80).keys()].filter(s => { const [x, y] = FF.view.screen(s); return FF.view.pick(x, y) !== s })`
-   This must print `[]` on both screen sizes and in both the 3D and 2D board views (Menu › Board).
+   This must print `[]` on both screen sizes and in both the 3D and 2D board views (Menu › Settings › Board), with White at the bottom and again after pressing **Turn**. Also select a pawn and check the board doesn't shift: the message above it must keep its height.
 5. Try the special moves with `FF.set(fen)`, for example `FF.set('rnubqkbdnr/pppppppppp/10/10/10/10/PPPPPPPPPP/R4K3R w KQkq - 0 1')` to castle, and `FF.set('9k/2P7/10/10/10/10/10/K9 w - - 0 1')` to promote a pawn. Castling must move the rook too, and promotion must ask which piece.
 6. Show the evidence: the console output, and screenshots of the phone and desktop views, including whatever the change affected. If the browser shows an error, the change is not done.
