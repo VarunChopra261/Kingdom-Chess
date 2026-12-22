@@ -1,4 +1,4 @@
-# Kingdom Chess
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-on-dark.svg"><img src="assets/logo/logo.svg" width="380" alt="Kingdom Chess"></picture></h1>
 
 Chess on a wider board, with two new pieces: the **Unicorn** and the **Dragon**. Every normal chess rule stays, so anyone who knows chess can play at once, and newcomers learn from a one-minute tutorial, a picture guide to every piece, and hints.
 
@@ -93,6 +93,8 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `tools/selfplay.js` | Plays the computer against itself to check that games finish fairly |
 | `apps/desktop/main.cjs` | Desktop app (Electron); installer settings are under `build` in `package.json` |
 | `android/` | Android app (Capacitor) |
+| `assets/logo/` | The logo: full, stacked, symbol, dark-background and one-colour versions, and the app icon |
+| `tools/make-logo.py` | Draws the logo, the app icons and the Android launch screen |
 | `tools/build-www.js` | Copies the game into `www/` for both apps |
 | `vendor/` | three.js, the Fredoka font and Fairy-Stockfish, bundled so the apps work offline |
 | `.github/workflows/release.yml` | Builds every installer and publishes a release on each change to the game |
