@@ -51,7 +51,7 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 .pl img{width:34px;height:34px;object-fit:contain;flex:none}.pl .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .pl .won{display:flex;align-items:center;flex:1 1 0;overflow:hidden;height:26px}.pl .won img{width:22px;height:22px;margin-right:-10px}.pl .won img.gap{margin-left:7px}.pl .won b{margin-left:14px;font-size:14px;color:var(--soft)}
 .pl .many img{margin-right:-15px}.pl .many img.gap{margin-left:4px}.pl .many b{margin-left:18px}[data-theme=night] :is(.pl,dialog) img{filter:drop-shadow(0 0 1px #d9d3ff) drop-shadow(0 0 1px #d9d3ff)}
-.pl .clk{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 10px;border-radius:10px;background:var(--tint)}
+.pl .clk{flex:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 10px;border-radius:10px;background:var(--tint)}
 .pl.on{box-shadow:0 0 0 3px var(--violet)}.pl.on .clk{background:var(--violet);color:#fff}.pl .clk.low{color:var(--alert)}.pl.on .clk.low{background:#c8102e;color:#fff}
 
 #bar{bottom:calc(10px + var(--sb));padding:8px;background:var(--card);border-radius:20px}
@@ -59,12 +59,31 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 #bar button{padding:0 4px}#lookbar{grid-template-columns:54px minmax(0,1fr) 54px}#lookbar button{min-height:54px;display:grid;place-items:center}.looking #end{display:none}#tools button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;font-size:13px;line-height:1.1}
 #end{text-align:center;padding:4px 4px 2px}#end h2{margin:0;font-size:27px;line-height:1.1}#end p{margin:4px 0 0;color:var(--soft);font-size:15px}#endR{font-weight:600}#endb{margin-top:12px}
 
-.wide #side{position:fixed;display:flex;flex-direction:column;justify-content:center;gap:10px;top:calc(20px + var(--st));bottom:calc(20px + var(--sb));right:calc(20px + var(--sr));width:320px}
-.wide #top,.wide #bar,.wide .pl{position:static}
+.wide #side{position:fixed;display:flex;flex-direction:column;overflow-y:auto;gap:10px;top:calc(20px + var(--st));bottom:calc(20px + var(--sb));right:calc(17px + var(--sr));width:326px;padding:3px}
+.wide #top,.wide #bar,.wide .pl{position:static;flex:none}.wide #top{margin-top:auto}.wide #bar{margin-bottom:auto}
 .wide #top{padding:16px 18px}.wide h1{font-size:27px}.wide #say{font-size:16px;height:auto;min-height:4.05em;margin-top:4px}
 .wide .pl{height:50px;flex:none}
-@media(max-height:480px){.wide #side{gap:6px;top:8px;bottom:8px;width:290px}.wide #top{padding:8px 14px}.wide h1{font-size:20px}.wide #say{min-height:2.7em;font-size:14px;margin:0}.wide .pl{height:36px}.wide .pl>img{width:28px;height:28px}.wide #tools button{min-height:46px}.wide #endS{display:none}}
+@media(max-height:480px){.wide #side{gap:6px;top:calc(8px + var(--st));bottom:calc(8px + var(--sb));right:calc(9px + var(--sr));width:clamp(196px,34vw + 6px,296px)}.wide #top{padding:8px 14px}.wide h1{font-size:20px}.wide #say{min-height:2.7em;font-size:14px;margin:0}.wide .pl{height:36px}.wide .pl>img{width:28px;height:28px}.wide #tools button{min-height:46px}.wide #endS{display:none}}
 @media(max-width:350px){#say{height:4.05em}#tools button{font-size:12px}}
+/* Slim: a small phone on its side, where the side panel is narrow. */
+.slim:not(.plain) #say{height:4.05em}.slim #tools{grid-template-columns:repeat(3,minmax(0,1fr))}.slim #endb{gap:6px;margin-top:6px}.slim #end h2{font-size:20px}.slim #endR{display:none}.slim #lookbar{grid-template-columns:44px minmax(0,1fr) 44px}.slim #bar button{font-size:13px}
+/* Compact: a window too short for the full stack (split screen, foldables, very small phones). The two players
+   share one row, so the board keeps the height. Tiny: shorter still, so the message goes too, except in lessons. */
+.compact #top{top:calc(6px + var(--st));padding:6px 14px;border-radius:16px}.compact h1{font-size:18px}.compact #say{font-size:13px;height:2.7em;margin:0}.compact.plain #say{height:auto;max-height:5.4em}
+.compact .pl{height:34px}.compact .pl>img{width:26px;height:26px}.compact .pl .clk{font-size:17px;padding:1px 8px}.compact #plBot{right:calc(50% + 3px + var(--sr)/2)}.compact #plTop{left:calc(50% + 3px + var(--sl)/2)}
+.compact #bar{bottom:calc(6px + var(--sb));padding:5px;border-radius:16px}.compact #bar button{min-height:44px}.compact #tools svg{width:18px;height:18px}
+.compact :is(#endS,#endR){display:none}.compact #end{padding:0}.compact #end h2{font-size:19px}.compact #endb{margin-top:5px}
+@media(min-width:480px){.compact:not(.plain) #say{height:1.35em}}
+@media(max-width:599px){.compact .pl .won{display:none}.compact .pl .who{flex:1}}
+.tiny:not(.plain) #say,.tiny:not(.timed) .pl{display:none}
+/* Tight: large text in a short side panel, so the buttons show only their pictures. */
+.tight #tools{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.tight #tools button{font-size:0}
+/* The result has its own heading, so small screens drop the one above it. Copy moves is also in Menu › Moves. */
+.ended:not(.looking):is(.compact,.short,.tight) #top,:is(.compact,.slim) #copy{display:none}
+.compact #endb{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.tight :is(#endR,#endS){display:none}.compact #endb .full{grid-column:auto}.slim #again{grid-column:1/-1}
+.tiny.plain #say{max-height:2.7em}
+@media(max-width:300px){.seg span,.trio button{font-size:13px}#endb button{font-size:13px}.compact .pl>img{display:none}.compact .pl{padding-left:10px}}
+@media(max-width:340px){body:not(.compact) #endb{grid-template-columns:repeat(2,minmax(0,1fr))}#tools button{font-size:11px}#bar #tools button{padding:0}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <main id="side">
@@ -87,12 +106,12 @@ dialog::backdrop{background:#1a145599}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}dialog[open]{animation:pop .2s ease-out}
 dialog h2{font-size:32px;line-height:1.05;font-weight:700;margin:0 0 6px}dialog h3{font-size:19px;margin:18px 0 6px}dialog p{margin:0 0 10px;color:var(--soft);font-weight:400;font-size:16px}
 fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 0 6px;font-weight:600;font-size:15px}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(4,minmax(0,1fr))}.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(4,minmax(0,1fr))}.five{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:300px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .seg label{position:relative;cursor:pointer}.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .seg span{display:grid;align-content:center;height:100%;padding:8px 12px;min-height:46px;border-radius:14px;background:var(--tint);font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 .three span,.four span,.five span{text-align:center;justify-items:center;padding:8px 2px}
 .seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#ece6ff}.seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
-.foes img{width:58px;height:58px;margin:-2px 0 2px;object-fit:contain}.foes .full span{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 12px}.foes .full img{width:38px;height:38px;margin:0 -6px 0 0}
+.seg input:disabled+span{opacity:.45}.foes img{max-width:100%;width:58px;height:58px;margin:-2px 0 2px;object-fit:contain}.foes .full span{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 12px}.foes .full img{width:38px;height:38px;margin:0 -6px 0 0}
 .seg .full{grid-column:1/-1}.note{margin:8px 0 0!important}
 #mT{margin:0 0 2px;outline:0}#mT img{display:block;width:min(250px,76%);height:auto;margin:auto;filter:none!important}#mT .dark,[data-theme=night] #mT .day{display:none}[data-theme=night] #mT .dark{display:block}
 #dock{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:10px 20px 18px;background:var(--card);border-radius:0 0 26px 26px;box-shadow:0 -10px 14px -12px #0d073d59}
@@ -176,7 +195,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 /* The menu, Moves, Settings and Rules are pages, not pop-ups: a full screen on phones, and in wide windows a panel
    docked over the side panel, so the board stays in view. */
 :is(#menu,#log,#settings,#rules){--pad:max(20px,(100vw - 480px)/2);position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0;box-shadow:none;animation:none;padding:calc(14px + var(--st)) calc(var(--pad) + var(--sr)) calc(20px + var(--sb)) calc(var(--pad) + var(--sl))}
-.wide :is(#menu,#log,#settings,#rules){--pad:20px;left:auto;width:calc(360px + var(--sr));padding-left:var(--pad);box-shadow:-10px 0 40px #0d073d40}
+.wide:not(.slim) :is(#menu,#log,#settings,#rules){--pad:20px;left:auto;width:calc(360px + var(--sr));padding-left:var(--pad);box-shadow:-10px 0 40px #0d073d40}
 :is(#menu,#log,#settings,#rules)::backdrop{background:none}
 #menu[open]{display:flex;flex-direction:column;padding-bottom:0}#menu>*{flex:none}
 #menu #dock{bottom:0;margin:auto calc(-1*var(--pad)) 0;padding:12px var(--pad) calc(16px + var(--sb));border-radius:0}#menu fieldset:last-of-type{margin-bottom:16px}
@@ -184,13 +203,28 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 #logB{display:flex;align-items:center;gap:12px;text-align:left;margin-top:8px;padding:8px 14px;min-height:56px}#logB span{flex:1}#logB small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 #list{margin:0 0 14px;padding:0;list-style:none;display:block}#list li{display:grid;grid-template-columns:44px 1fr 1fr;align-items:center;color:var(--soft);font-weight:400}#list li:nth-child(odd){background:color-mix(in srgb,var(--tint) 45%,transparent);border-radius:10px}#list li>span{padding-left:10px}
 #list button{min-height:44px;padding:0 12px;border-radius:10px;background:none;text-align:left;font-weight:500}#list button[aria-current]{background:var(--violet);color:#fff}
-.backB{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(var(--pad) + var(--sl) - 6px);width:46px;padding:0;display:grid;place-items:center}.wide .backB{left:auto;right:calc(300px + var(--sr))}
+.backB{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(var(--pad) + var(--sl) - 6px);width:46px;padding:0;display:grid;place-items:center}.wide:not(.slim) .backB{left:auto;right:calc(300px + var(--sr))}
 :is(#log,#settings,#rules)>h2{min-height:46px;padding:6px 0 0 54px;font-size:28px}
 #menu #mast{justify-content:center;min-height:46px;margin:0 0 6px}#menu #mast img{display:none}#menu #mast h2{font-size:27px}#menu #mT img{width:min(230px,66%)}
-@media(max-height:480px){.wide #menu #dock{position:static}.wide :is(#menu,#log,#settings,#rules){width:calc(330px + var(--sr))}.wide .backB{right:calc(270px + var(--sr))}}
+@media(max-height:400px){#menu #dock{position:static}}
+@media(max-height:480px){.wide #menu #dock{position:static}.wide:not(.slim) :is(#menu,#log,#settings,#rules){width:calc(330px + var(--sr))}.wide:not(.slim) .backB{right:calc(270px + var(--sr))}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script>
+// Android draws the app with a part called Android System WebView, which updates by itself on almost every phone.
+// The game needs version 89 (March 2021). Older ones can't read the modules below, so this script stays plain ES5.
+window.tooOld = function () {
+  var m = /Chrome\/(\d+)/.exec(navigator.userAgent), app = !!window.Capacitor, u = document.getElementById('upd');
+  if (!m || +m[1] >= 89) return false;
+  document.getElementById('turn').textContent = 'One update needed';
+  document.getElementById('say').textContent = app ? 'Update “Android System WebView” in the Play Store, then open the game again.' : 'This browser is too old for the game. Update it, then reload.';
+  document.getElementById('bar').hidden = document.getElementById('plTop').hidden = document.getElementById('plBot').hidden = true;
+  if (app) { u.href = 'https://play.google.com/store/apps/details?id=com.google.android.webview'; u.textContent = 'Open the Play Store'; u.hidden = false; }
+  return true;
+};
+window.tooOld();
+</script>
 <script type="module">
-import('./src/game.js').catch(e=>{console.error(e);document.getElementById('say').textContent='The 3D board couldn’t load. Try another browser, then reload.'});
+import('./src/game.js').catch(e=>{console.error(e);if(!window.tooOld())document.getElementById('say').textContent='The board couldn’t load. Close the game and open it again.'});
 </script>
 </body></html>

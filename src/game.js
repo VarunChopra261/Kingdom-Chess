@@ -2,6 +2,7 @@
 import { game as E, NAMES, HOW, P, N, B, R, Q, K, U, D, from, to, flag, promo, CASTLE } from './rules.js';
 import { choose } from './ai.js';
 import { makeScene } from './scene.js';
+import { makeFlat } from './flat.js';
 import { sound, setSound } from './sound.js';
 import { THEMES, theme } from './themes.js';
 import * as engine from './engine.js';
@@ -20,7 +21,8 @@ const LEVEL = ['Easy', 'Medium', 'Hard', 'Master'], FACE = [P, N, R, Q]; // each
 let recent = saved.recent || null; // the last finished game, for the Moves page: { game, over, clock, me, foe, on: when it ended }
 const stats = saved.stats || {}; // finished games against each level: { level: [won, drawn, lost] }
 
-const view = makeScene($('board'));
+// Phones whose graphics chip can't run WebGL 2 get a plain 2D board instead.
+const view = (() => { try { return makeScene($('board')); } catch (e) { console.warn(e); return makeFlat($('board')); } })();
 // Board look: 3D or 2D, and the colour theme. Both apply at once and are remembered.
 function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; layout(); }
 let g = E.newGame(), past = [], picked = -1, targets = [], last = null, hint = null, cursor = -1, busy = false, over = null, lesson = -1, epoch = 0;
@@ -275,12 +277,12 @@ function tap(s) {
 }
 
 // A pawn reaching the far side asks which piece it becomes.
-const promoDialog = $('promo');
+const promoDialog = $('promo'); let asked = 0; // when the question opened
 function askPromotion(side) {
   for (const b of promoDialog.querySelectorAll('button[value]')) b.querySelector('img').src = view.iconURL(+b.value * side);
   return new Promise(done => {
     const close = () => { promoDialog.removeEventListener('close', close); done(+promoDialog.returnValue || 0); };
-    promoDialog.returnValue = ''; promoDialog.addEventListener('close', close); promoDialog.showModal();
+    promoDialog.returnValue = ''; promoDialog.addEventListener('close', close); promoDialog.showModal(); asked = performance.now();
   });
 }
 async function attempt(f, t) {
@@ -408,7 +410,8 @@ function openLog() {
   $('log').showModal(); $('log').scrollTop = 0; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 function openSettings() {
-  choose1('view', opt.view); choose1('theme', opt.theme); $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
+  document.querySelector('[name=view][value="3d"]').disabled = !!view.only2d;
+  choose1('view', view.only2d ? '2d' : opt.view); choose1('theme', opt.theme); $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
   $('record').innerHTML = LEVEL.map((n, i) => `<tr><th scope="row">${n}</th>${(stats[i] || [0, 0, 0]).map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
   settings.showModal(); settings.scrollTop = 0;
 }
@@ -417,7 +420,7 @@ $('themes').innerHTML = THEMES.map(t => `<label><input type="radio" name="theme"
 for (const im of document.querySelectorAll('[data-pic]')) im.src = view.iconURL(+im.dataset.pic);
 menu.addEventListener('change', menuNotes);
 settings.addEventListener('change', () => { // settings apply at once
-  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; opt.view = chosen('view'); opt.theme = chosen('theme');
+  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; if (!view.only2d) opt.view = chosen('view'); opt.theme = chosen('theme');
   setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
 });
 $('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = $('setBack').onclick = () => settings.close();
@@ -443,7 +446,10 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
   const r = d.getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   if (e.target === d && out && d !== promoDialog) d.close();
 });
-for (const b of promoDialog.querySelectorAll('button[value]')) b.onclick = () => promoDialog.close(b.value);
+for (const b of promoDialog.querySelectorAll('button[value]')) b.onclick = e => {
+  e.preventDefault(); // the tap that moved the pawn can also click the button that has just opened under the finger
+  if (performance.now() - asked > 350) promoDialog.close(b.value);
+};
 
 // The piece guide in the rules: each piece's picture, then a small board showing where it can go.
 const LOOK = ['', 'The smallest piece.', 'A plain horse head.', 'A tall pointed hat with a slit.', 'A castle tower.', 'A crown ringed with pearls.', 'The biggest piece, with a cross on its crown.',
@@ -510,14 +516,22 @@ $('coords').innerHTML = [...'abcdefghij'].map(c => `<span>${c}</span>`).join('')
 // How far the board reaches on screen, from the heads of the far pieces to the near rim.
 const edges = () => view.flatView() ? [view.screenAt(0, -H / 2 - .45)[1], view.screenAt(0, H / 2 + .45)[1]] : [Math.min(view.screenAt(0, -H / 2 - .4)[1], view.screenAt(0, .5 - H / 2, 1.75)[1]), view.screenAt(0, H / 2 + .5)[1]];
 function layout() {
-  const wide = innerWidth > innerHeight * 1.15 && innerWidth > 720, plTop = $('plTop'), plBot = $('plBot');
-  document.body.classList.toggle('wide', wide);
+  // Side by side when the window is wide (small phones on their side count too), stacked when it is tall. An open
+  // foldable is nearly square: the two sums are the size of a square each way, and the bigger board wins.
+  const w = innerWidth, h = innerHeight, wide = w > h * 1.15 && (h <= 480 ? w > 480 : w > 720 && (w - 394) / 10.9 > (h - 170) / 9.3 * .9), short = h <= 480, ended = document.body.classList.contains('ended'), compact = !wide && h < w * .83 + (ended ? 340 : 270);
+  const plTop = $('plTop'), plBot = $('plBot'), on = (name, v) => document.body.classList.toggle(name, v);
+  on('wide', wide); on('short', wide && short); on('slim', wide && w <= 720); on('compact', compact); on('tiny', compact && h < 380); on('timed', !!clock); on('tight', false);
+  if (wide) on('tight', $('side').scrollHeight > $('side').clientHeight + 1);
   const top = $('top').getBoundingClientRect().bottom, bar = $('bar').getBoundingClientRect().top;
   if (wide) {
+    const m = short ? 10 : 24;
     plTop.style.top = plBot.style.top = '';
-    view.fit({ l: 30, r: $('side').getBoundingClientRect().left - 24, t: 24, b: innerHeight - 24 });
+    view.fit({ l: short ? 24 : 30, r: $('side').getBoundingClientRect().left - (short ? 10 : 24), t: m, b: h - m });
   } else if (lesson >= 0) view.fit({ l: 4, r: innerWidth - 4, t: top + 8, b: bar - 8 });
-  else {
+  else if (compact) {
+    const strip = plTop.offsetHeight; plTop.style.top = plBot.style.top = Math.round(top + 5) + 'px';
+    view.fit({ l: 4, r: w - 4, t: top + (strip ? strip + 5 : 0) + 6, b: bar - 6 });
+  } else {
     const strip = 42, gap = 8;
     view.fit({ l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - strip - 6 }); const [a, z] = edges();
     plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
