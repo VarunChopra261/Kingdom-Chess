@@ -1,8 +1,8 @@
-// The game's sounds: wooden pieces on a board, and short tunes for check, promotion and the end of a game.
+// The game's sounds: soft wooden pieces on a board, and quiet piano notes for check, promotion and the end of a game.
 // The files in src/sounds/ were generated with ElevenLabs. If one can't load, a simple tone made in code plays instead.
-const FILES = { pick: ['pick'], move: ['move-1', 'move-2', 'move-3'], take: ['take'], castle: ['castle'], promote: ['promote'], check: ['check'], win: ['win'], draw: ['draw'], lose: ['lose'] };
+const FILES = { move: ['move-1', 'move-2', 'move-3'], take: ['take'], castle: ['castle'], promote: ['promote'], check: ['check'], win: ['win'], draw: ['draw'], lose: ['lose'] };
 // Players can turn each kind off by itself in Settings.
-const KIND = { pick: 'piece', move: 'piece', take: 'piece', castle: 'piece', promote: 'piece', check: 'check', win: 'end', draw: 'end', lose: 'end' };
+const KIND = { move: 'piece', take: 'piece', castle: 'piece', promote: 'piece', check: 'check', win: 'end', draw: 'end', lose: 'end' };
 let ctx, out, set = { sound: true, volume: 100, piece: true, check: true, end: true }, turn = 0;
 const clips = {}; // name: the decoded sound, once it has loaded
 
@@ -20,12 +20,11 @@ export async function loadSounds() {
 function tone(f, at, len, vol = .12, type = 'triangle', to = f) {
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0006, t + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * .4, t + .008); g.gain.exponentialRampToValueAtTime(.0006, t + len);
   o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
 }
 const knock = at => { tone(210, at, .09, .2); tone(420, at, .04, .06); };
 const TONES = {
-  pick: () => tone(520, 0, .07, .06),
   move: () => knock(0),
   castle: () => { knock(0); knock(.14); },
   take: () => { tone(160, 0, .16, .24, 'triangle', 70); tone(660, .03, .12, .08); },

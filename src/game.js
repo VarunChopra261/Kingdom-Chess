@@ -120,8 +120,8 @@ setInterval(() => { if (clock && !over && lesson < 0) drawClocks(); }, 100);
 let pre = null, prePick = -1, preTargets = [];
 const canPremove = () => lesson < 0 && solo() && !over && g.turn === -me;
 function premoveTap(s) {
-  if (prePick >= 0 && preTargets.includes(s)) { pre = [prePick, s]; prePick = -1; preTargets = []; view.lift(null); sound('pick'); return refresh('Premove set: it plays the moment the computer moves. Tap anywhere else to cancel it.'); }
-  if (g.b[s] * me > 0 && s !== prePick) { prePick = s; pre = null; preTargets = E.reach(g, s, me); view.lift(s); sound('pick'); return refresh(`Premove: tap where your ${pieceName(g.b[s]).toLowerCase()} should go next.`); }
+  if (prePick >= 0 && preTargets.includes(s)) { pre = [prePick, s]; prePick = -1; preTargets = []; view.lift(null); return refresh('Premove set: it plays the moment the computer moves. Tap anywhere else to cancel it.'); }
+  if (g.b[s] * me > 0 && s !== prePick) { prePick = s; pre = null; preTargets = E.reach(g, s, me); view.lift(s); return refresh(`Premove: tap where your ${pieceName(g.b[s]).toLowerCase()} should go next.`); }
   const had = pre || prePick >= 0; pre = null; prePick = -1; preTargets = []; view.lift(null); refresh(had ? 'Premove cancelled.' : '');
 }
 function firePremove() {
@@ -263,7 +263,7 @@ function select(s) {
     const t = to(m), n = E.make(g, m, side);
     return { s: t, take: !!n.taken, risky: lesson < 0 && Math.abs(g.b[s]) !== K && E.attacked(n.b, t, -side) };
   });
-  view.lift(s); sound('pick'); refresh();
+  view.lift(s); refresh();
 }
 function tap(s) {
   if (looking >= 0) return live();

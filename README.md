@@ -51,7 +51,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
 - A 3D board, or a flat 2D board like most chess sites: tap **2D** or **3D** next to the message to switch
 - Two looks for the 3D board, New and Classic, in **Menu › Settings**
-- Wooden piece sounds, with a volume slider and a switch for each kind, and one tap in the menu to turn all sound off
+- Soft wooden piece sounds, with a volume slider and a switch for each kind, and one tap in the menu to turn all sound off
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
 - Play as White, Black or a surprise, and turn the board whenever you like
@@ -92,7 +92,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
 | `src/sound.js` | Plays the sounds in `src/sounds/`, with simple tones made in code if one can't load |
-| `src/sounds/` | Sounds generated with ElevenLabs: wooden piece moves, captures, castling, check, promotion and the end of a game |
+| `src/sounds/` | Sounds generated with ElevenLabs: soft wooden moves, captures and castling, and quiet piano notes for check, promotion and the end of a game |
 | `models/pieces.js` | Source for the pieces, sculpted with `tools/sculpt.js` |
 | `models/classic/` | Source for the Classic pieces |
 | `models/*.sculta` | Source for the island and the scenery |
