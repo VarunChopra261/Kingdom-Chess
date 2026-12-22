@@ -53,7 +53,8 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
 - Play as White, Black or a surprise, and turn the board whenever you like
-- A move list you can step back through, with the pieces each side has captured and who is ahead
+- Every game’s moves in chess notation, in **Menu › Moves**: tap one to look back, or copy them all. It lists the game you’re playing, or the last one you finished
+- The pieces each side has captured, and who is ahead
 - Your wins, draws and losses against each level
 - Resign, or agree a draw with a friend, and copy the moves in the format other chess programs read
 - Computer opponent at four levels, or two players on one device. Hard and Master are played by [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine: Hard plays at about 1900 Elo and Master at full strength

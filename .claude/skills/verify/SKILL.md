@@ -15,7 +15,7 @@ Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr
    - Use the arrow keys and Enter to make one move on desktop.
    - Press **Undo** and **Hint**, then reload and check the game is still there and **Undo** still works. Do **Undo** against **Master** too: it must be your move afterwards.
    - Start a game as **Black**: the board turns and the computer moves first.
-   - Press the arrows by the move list to look back, then tap the board to return.
+   - Open **Menu › Moves** and tap a move, step with the arrows, then tap the board to return. Finish a game, reload, and check **Moves** still lists it.
    - Open **Learn** in the middle of a game, then **Leave**: the game must come back.
    - **Resign** and check the result, then **Take back** and **Play again**.
 4. Check every square can be tapped. `window.FF` is exposed for this. In the browser console:
