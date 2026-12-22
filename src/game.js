@@ -17,6 +17,7 @@ if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 
 opt.v = 2;
 
 const LEVEL = ['Easy', 'Medium', 'Hard', 'Master'], FACE = [P, N, R, Q]; // each computer level, and the piece that stands for it
+let recent = saved.recent || null; // the last finished game, for the Moves page: { game, over, clock, me, foe, on: when it ended }
 const stats = saved.stats || {}; // finished games against each level: { level: [won, drawn, lost] }
 
 const view = makeScene($('board'));
@@ -154,22 +155,33 @@ function lookAt(i) {
   if (i >= past.length) return looking >= 0 ? live() : undefined;
   looking = Math.max(0, i); hint = null; pre = null; prePick = -1; preTargets = []; clear(); view.setBoard(boardAt(looking).b); refresh();
 }
+// The game the Moves page lists: the one on the board, or the last finished one if no move has been played yet.
+function listed() {
+  if (past.length || !recent) return { g, past, last, over, me, foe: opt.foe };
+  const back = retrace(recent.game); return back && { ...recent, ...back, g: { ...recent.game, b: Int8Array.from(recent.game.b) } };
+}
+// Puts the last finished game back on the board, as it was when it ended.
+function reopen(x) {
+  epoch++; engine.stop(); ({ g, past, last, over, me, clock } = x); opt.foe = x.foe; busy = false; swapped = false; counted = true; hint = null; pre = null; prePick = -1; preTargets = [];
+  clear(); face(); endText(); showEnd(true); layout(); save();
+}
 function live() { looking = -1; clear(); view.setBoard(g.b); refresh(); }
 const now = () => looking >= 0 ? looking : past.length;
 // The game in the format chess programs read. They call this board Capablanca chess, the Unicorn A and the Dragon C.
-function pgn() {
-  const d = new Date(), names = solo() ? { [me]: 'You', [-me]: `Computer (${LEVEL[opt.foe]})` } : { 1: 'White', '-1': 'Black' };
+function pgn({ g, past, over, me, foe, on } = listed()) {
+  const d = on ? new Date(on) : new Date(), names = foe !== FRIEND ? { [me]: 'You', [-me]: `Computer (${LEVEL[foe]})` } : { 1: 'White', '-1': 'Black' };
   const end = !over ? '*' : !over.winner ? '1/2-1/2' : over.winner > 0 ? '1-0' : '0-1', start = past[0]?.g || g, first = start.turn < 0 ? 1 : 0;
   const tags = { Event: 'Kingdom Chess', Site: '?', Date: [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('.'), Round: '-', White: names[1], Black: names[-1], Result: end, Variant: 'Capablanca', SetUp: '1', FEN: E.toFEN(start) };
   const moves = past.map((e, i) => { const n = i + first, m = E.fromUci(e.g, g.uci[i]); return (n % 2 ? (i ? '' : `${(n >> 1) + 1}... `) : `${(n >> 1) + 1}. `) + E.san(e.g, m, ' PNBRQKAC'); });
   return Object.entries(tags).map(([k, v]) => `[${k} "${v}"]`).join('\n') + `\n\n${[...moves, end].join(' ')}\n`;
 }
-async function copyMoves() {
+async function copyMoves(e) {
+  const btn = e.currentTarget;
   let ok = false;
   try { await navigator.clipboard.writeText(pgn()); ok = true; } catch {
-    const t = document.createElement('textarea'); t.value = pgn(); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* not allowed here */ } t.remove();
+    const t = document.createElement('textarea'); t.value = pgn(); (btn.closest('dialog') || document.body).append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* not allowed here */ } t.remove();
   }
-  $('copy').textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => { $('copy').textContent = 'Copy moves'; }, 1800);
+  btn.textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => { btn.textContent = 'Copy moves'; }, 1800);
 }
 
 // ---------- state on screen ----------
@@ -180,8 +192,6 @@ function face() {
   if (v !== upside) { upside = v; view.setTurned(v); layout(); }
 }
 const POINTS = [0, 1, 3, 3, 5, 9, 0, 8, 8];
-// Keeps the move on the board in sight in the move list.
-function scrollList() { const l = $('list'), li = l.querySelector('[aria-current]')?.parentNode; l.scrollTop = li ? li.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + l.scrollTop : 0; }
 let drawn = '';
 function drawPlayers() {
   const n = now(), key = [n, past.length, upside, me, opt.foe, past[n - 1]?.san, past[0]?.g.start, lesson].join();
@@ -196,15 +206,6 @@ function drawPlayers() {
     box.classList.toggle('many', won.length > 10);
     if (lead * side > 0) { const x = document.createElement('b'); x.textContent = '+' + lead * side; x.title = 'Ahead by this many points of pieces'; box.append(x); }
   }
-  const list = $('list'), at = n - 1, off = past[0]?.g.turn < 0 ? 1 : 0; list.replaceChildren();
-  if (!past.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Moves show up here'; list.append(li); }
-  let li;
-  past.forEach((e, i) => {
-    if (!i || (i + off) % 2 === 0) { li = document.createElement('li'); li.append(`${((i + off) >> 1) + 1}.`); if ((i + off) % 2) li.append(' …'); list.append(li); }
-    const x = document.createElement('button'); x.textContent = e.san; x.onclick = () => lookAt(i + 1); li.append(x);
-    if (i === at) { x.setAttribute('aria-current', 'true'); }
-  });
-  scrollList();
   $('prev').disabled = !n; $('fwd').disabled = looking < 0;
 }
 function refresh(msg, warn = false) {
@@ -218,7 +219,7 @@ function refresh(msg, warn = false) {
   view.show({ picked, targets, last, hint, check, cursor, pre: pre || (prePick >= 0 ? [prePick] : null), preTargets });
   let t, s = '';
   if (lesson >= 0) { t = `Lesson ${lesson + 1} of ${LESSONS.length}`; s = LESSONS[lesson].say; }
-  else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'Use the arrows by the move list to look back over the game.'; }
+  else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'To look back over the game, open Moves in the menu.'; }
   else {
     t = opt.foe === FRIEND ? `${SIDE[g.turn]} to move` : mine ? 'Your move' : 'Computer is thinking…';
     if (picked >= 0) {
@@ -241,15 +242,16 @@ function buttons(mine) {
   $('tip').disabled = busy || !!over || !mine || !!clock;
   for (const b of [$('undo'), $('tip')]) b.title = clock ? 'Not in timed games' : '';
   $('quit').disabled = !!over || !past.length;
-  const learning = lesson >= 0; $('tools').hidden = learning || !$('end').hidden; $('lessonbar').hidden = !learning;
-  for (const id of ['plTop', 'plBot', 'moves']) $(id).hidden = learning;
+  const learning = lesson >= 0; $('tools').hidden = learning || looking >= 0 || !$('end').hidden; $('lessonbar').hidden = !learning;
+  for (const id of ['plTop', 'plBot']) $(id).hidden = learning;
+  $('lookbar').hidden = looking < 0; document.body.classList.toggle('looking', looking >= 0);
   document.body.classList.toggle('plain', learning);
 }
 const packClock = () => clock && { inc: clock.inc, left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run };
 function save() { // during a lesson, the game that is waiting is the one to keep
   const x = lesson < 0 ? { g, over, clock: packClock(), me, swapped, counted, moved: past.length } : { ...stash, moved: stash.past.length };
   const on = !x.over && x.moved;
-  store.set({ opt, stats, game: on ? plain(x.g) : null, clock: on ? x.clock : null, me: x.me, swapped: x.swapped, counted: x.counted });
+  store.set({ opt, stats, recent, game: on ? plain(x.g) : null, clock: on ? x.clock : null, me: x.me, swapped: x.swapped, counted: x.counted });
 }
 
 function select(s) {
@@ -337,13 +339,18 @@ const WHY = {
   time: w => w ? `${doer(-w)} ran out of time.` : `${doer(over.side)} ran out of time, but the other side has only its king, so it’s a draw.`,
 };
 function showEnd(v) { $('end').hidden = !v; document.body.classList.toggle('ended', v); }
-function finish() {
+function endText() {
   const w = over.winner, vs = solo(), won = vs ? w === me : !!w, who = vs ? (won ? 'You win' : 'The computer wins') : `${SIDE[w]} wins`;
   $('endT').textContent = !w ? 'It’s a draw' : over.why === 'mate' ? (won ? `Checkmate! ${who}` : `Checkmate. ${who}`) : over.why === 'time' ? `${who} on time` : who;
   $('endS').textContent = WHY[over.why](w);
-  if (vs && !counted) { counted = true; (stats[opt.foe] ||= [0, 0, 0])[won ? 0 : w ? 2 : 1]++; } // taking back a finished game doesn't count it twice
+  $('back').hidden = !!clock; $('again').classList.toggle('full', !!clock);
   const r = stats[opt.foe]; $('endR').textContent = vs && r ? `Against ${LEVEL[opt.foe]}: ${r[0]} won, ${r[1]} drawn, ${r[2]} lost` : '';
-  $('back').hidden = !!clock; $('again').classList.toggle('full', !!clock); save();
+}
+function finish() {
+  const w = over.winner, vs = solo(), won = vs ? w === me : !!w;
+  if (vs && !counted) { counted = true; (stats[opt.foe] ||= [0, 0, 0])[won ? 0 : w ? 2 : 1]++; } // taking back a finished game doesn't count it twice
+  if (past.length) recent = { game: plain(g), over, clock: packClock(), me, foe: opt.foe, on: Date.now() };
+  endText(); save();
   sound(!w ? 'draw' : won ? 'win' : 'lose'); if (won) view.cheer(w);
   const my = epoch; setTimeout(() => { if (over && my === epoch && lesson < 0) { showEnd(true); $('tools').hidden = true; $('again').focus({ preventScroll: true }); layout(); } }, 900);
 }
@@ -381,7 +388,24 @@ function menuNotes() {
 }
 function openMenu() {
   choose1('foe', opt.foe); choose1('setup', +opt.shuffle); choose1('tc', opt.tc); choose1('side', opt.side); menuNotes();
-  $('resume').hidden = lesson < 0 && (!!over || !past.length); $('play').textContent = $('resume').hidden ? 'Play' : 'Start a new game'; menu.showModal(); menu.scrollTop = 0;
+  $('resume').hidden = lesson < 0 && (!!over || !past.length); $('play').textContent = $('resume').hidden ? 'Play' : 'Start a new game'; 
+  $('logB').disabled = !past.length && !recent; $('logN').textContent = past.length ? (over ? 'The game you just finished' : 'This game so far, in chess notation') : recent ? 'Your last game, in chess notation' : 'Each game’s moves show up here';
+  menu.showModal(); menu.scrollTop = 0;
+}
+function openLog() {
+  const x = listed(), { past, over, foe } = x || { past: [] }, off = past[0]?.g.turn < 0 ? 1 : 0, at = now() - 1, w = over?.winner;
+  const who = foe === FRIEND ? 'Two players' : `Against ${LEVEL[foe]}`;
+  $('logS').textContent = !past.length ? 'No moves yet.' : `${who}. ${!over ? 'Still playing.' : !w ? 'It was a draw.' : foe === FRIEND ? `${SIDE[w]} won.` : w === x.me ? 'You won.' : 'The computer won.'}`;
+  const list = $('list'); let li; list.replaceChildren();
+  past.forEach((e, i) => {
+    const n = i + off;
+    if (!i || n % 2 === 0) { li = document.createElement('li'); const s = document.createElement('span'); s.textContent = `${(n >> 1) + 1}.`; li.append(s); if (n % 2) li.append(document.createElement('span')); list.append(li); }
+    const b = document.createElement('button'); b.textContent = e.san; if (i === at) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { $('log').close(); menu.close(); if (x.g !== g) reopen(x); lookAt(i + 1); refresh(); };
+    li.append(b);
+  });
+  $('logKey').hidden = $('logCopy').hidden = !past.length;
+  $('log').showModal(); $('log').scrollTop = 0; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 function openSettings() {
   choose1('view', opt.view); choose1('theme', opt.theme); $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
@@ -396,12 +420,13 @@ settings.addEventListener('change', () => { // settings apply at once
   opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; opt.view = chosen('view'); opt.theme = chosen('theme');
   setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
 });
-$('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = () => settings.close();
+$('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = $('setBack').onclick = () => settings.close();
 $('play').onclick = () => { opt.foe = +chosen('foe'); opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
-$('resume').onclick = () => menu.close();
+$('resume').onclick = $('menuX').onclick = () => menu.close();
 $('learn').onclick = () => { menu.close(); startLesson(0); };
-$('rulesM').onclick = showRules; $('rulesX').onclick = () => $('rules').close();
-$('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = copyMoves;
+$('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = () => $('rules').close();
+$('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = live;
+$('logB').onclick = openLog; $('logBack').onclick = () => $('log').close();
 $('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
 $('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
 $('quit').onclick = () => {
@@ -414,7 +439,10 @@ $('askYes').onclick = () => { $('ask').close(); giveUp(solo() ? -me : -g.turn, '
 $('askDraw').onclick = () => { $('ask').close(); giveUp(0, 'agreed'); };
 $('leave').onclick = leaveLesson; $('reset').onclick = () => startLesson(lesson);
 $('next').onclick = () => { if (lesson + 1 < LESSONS.length) return startLesson(lesson + 1); leaveLesson(); openMenu(); };
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d && d !== promoDialog) d.close(); });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { // a tap outside closes it
+  const r = d.getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  if (e.target === d && out && d !== promoDialog) d.close();
+});
 for (const b of promoDialog.querySelectorAll('button[value]')) b.onclick = () => promoDialog.close(b.value);
 
 // The piece guide in the rules: each piece's picture, then a small board showing where it can go.
@@ -482,23 +510,18 @@ $('coords').innerHTML = [...'abcdefghij'].map(c => `<span>${c}</span>`).join('')
 // How far the board reaches on screen, from the heads of the far pieces to the near rim.
 const edges = () => view.flatView() ? [view.screenAt(0, -H / 2 - .45)[1], view.screenAt(0, H / 2 + .45)[1]] : [Math.min(view.screenAt(0, -H / 2 - .4)[1], view.screenAt(0, .5 - H / 2, 1.75)[1]), view.screenAt(0, H / 2 + .5)[1]];
 function layout() {
-  const wide = innerWidth > innerHeight * 1.15 && innerWidth > 720, plTop = $('plTop'), plBot = $('plBot'), moves = $('moves');
+  const wide = innerWidth > innerHeight * 1.15 && innerWidth > 720, plTop = $('plTop'), plBot = $('plBot');
   document.body.classList.toggle('wide', wide);
   const top = $('top').getBoundingClientRect().bottom, bar = $('bar').getBoundingClientRect().top;
   if (wide) {
-    for (const el of [plTop, plBot, moves]) el.style.top = el.style.height = ''; moves.style.visibility = '';
+    plTop.style.top = plBot.style.top = '';
     view.fit({ l: 30, r: $('side').getBoundingClientRect().left - 24, t: 24, b: innerHeight - 24 });
   } else if (lesson >= 0) view.fit({ l: 4, r: innerWidth - 4, t: top + 8, b: bar - 8 });
   else {
-    const strip = 42, gap = 8, row = bar - top > 330 ? 44 : 0; // no room for the move list on a very short window
-    const box = { l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - (row && row + gap) - strip - 6 };
-    view.fit(box); let [a, z] = edges();
-    const spare = row ? Math.max(0, Math.min(110, Math.floor(a - box.t + box.b - z))) : 0; // height the board can't use goes to the move list
-    if (spare) { view.fit({ ...box, b: box.b - spare }); [a, z] = edges(); }
+    const strip = 42, gap = 8;
+    view.fit({ l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - strip - 6 }); const [a, z] = edges();
     plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
-    moves.style.visibility = row ? '' : 'hidden'; moves.style.top = Math.round(z + 6 + strip + gap) + 'px'; moves.style.height = row + spare + 'px';
   }
-  scrollList();
   const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, fs = Math.max(11, Math.min(15, c * .3));
   for (let i = 0; i < labels.length; i++) {
     const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W)));
