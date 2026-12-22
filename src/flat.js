@@ -1,14 +1,14 @@
 // A plain 2D board for phones whose graphics chip can't run WebGL 2. It offers the same functions as scene.js,
-// seen from above, and draws with the canvas and ready-made pictures (src/pieces/, made by tools/build-pieces.js).
+// seen from above, and draws with the canvas.
 import { game as E } from './rules.js';
-import { theme as themeOf } from './themes.js';
+import { theme as themeOf, MARKS2D, DOT, RING } from './themes.js';
+import { pieceURL as iconURL } from './pieces2d.js';
 
 const { W, H, S } = E;
-const COLORS = { move: '#1d17478c', risky: '#ff7a00e6', take: '#ff2350', pick: '#ffe14ab3', last: '#f6e25a73', hint: '#23c4e0bf', check: '#ff2350cc', cursor: '#1d1747', pre: '#e0479e99', predot: '#e0479ee6' };
 
 export function makeFlat(canvas) {
   const ctx = canvas.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  const pics = {}, iconURL = p => new URL(`./pieces/${p > 0 ? 'w' : 'b'}${Math.abs(p)}.webp`, import.meta.url).href;
+  const pics = {};
   for (let p = 1; p <= 8; p++) for (const q of [p, -p]) { const im = pics[q] = new Image(); im.onload = () => dirty(); im.src = iconURL(q); }
   const pieces = new Map(); // square: { p, x, z, k }, where k is how much bigger than normal it is drawn
   let turned = false, colors = themeOf(), marks = [], held = null, k = 1, cx = 0, cy = 0, queued = false;
@@ -20,16 +20,18 @@ export function makeFlat(canvas) {
   function draw() {
     queued = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const r = canvas.width / innerWidth; ctx.setTransform(k * r, 0, 0, k * r, cx * r, cy * r);
-    ctx.fillStyle = colors.rim; ctx.fillRect(-W / 2 - .45, -H / 2 - .45, W + .9, H + .9);
-    for (let s = 0; s < S; s++) { const [x, z] = place(s); ctx.fillStyle = (s % W + ((s / W) | 0)) & 1 ? colors.light : colors.dark; ctx.fillRect(x - .49, z - .49, .98, .98); }
+    const r = canvas.width / innerWidth; ctx.setTransform(k * r, 0, 0, k * r, Math.round(cx * r), Math.round(cy * r));
+    // Squares end on whole pixels, so no line shows between them.
+    const px = k * r, snap = v => Math.round(v * px) / px, square = (x, z) => { const a = snap(x - .5), b = snap(z - .5); ctx.fillRect(a, b, snap(x + .5) - a, snap(z + .5) - b); };
+    for (let s = 0; s < S; s++) { const [x, z] = place(s); ctx.fillStyle = (s % W + ((s / W) | 0)) & 1 ? colors.light : colors.dark; square(x, z); }
     for (const [s, kind, color] of marks) {
-      const [x, z] = place(s); ctx.fillStyle = ctx.strokeStyle = COLORS[color];
-      if (kind === 'square') { ctx.fillRect(x - .49, z - .49, .98, .98); continue; }
-      ctx.beginPath(); ctx.arc(x, z, kind === 'dot' ? .15 : .43, 0, 7); ctx.lineWidth = .1; if (kind === 'dot') ctx.fill(); else ctx.stroke();
+      const [x, z] = place(s); [ctx.fillStyle, ctx.globalAlpha] = MARKS2D[color];
+      if (kind === 'square') { square(x, z); continue; }
+      ctx.beginPath(); ctx.arc(x, z, kind === 'dot' ? DOT : RING[1], 0, 7); if (kind === 'ring') ctx.arc(x, z, RING[0], 7, 0, true); ctx.fill('evenodd');
     }
+    ctx.globalAlpha = 1;
     const all = [...pieces.values()].filter(o => o !== held); if (held) all.push(held);
-    for (const o of all) { const im = pics[o.p], z = .98 * o.k; if (im.complete && im.naturalWidth) ctx.drawImage(im, o.x - z / 2, o.z - z / 2, z, z); }
+    for (const o of all) { const im = pics[o.p], z = o.k; if (im.complete && im.naturalWidth) ctx.drawImage(im, o.x - z / 2, o.z - z / 2, z, z); }
   }
   const tween = (ms, fn) => new Promise(done => {
     if (still.matches) ms = 1; const start = performance.now();
@@ -61,9 +63,9 @@ export function makeFlat(canvas) {
   }
   function drag(x, y) { if (held) { held.x = (x - cx) / k; held.z = (y - cy) / k; dirty(); } }
   function fit(box) {
-    const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
+    const r = Math.min(devicePixelRatio || 1, 3), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    k = Math.min((box.r - box.l) / (W + (box.r - box.l > innerWidth * .8 ? .12 : .9)), (box.b - box.t) / (H + .9)); cx = (box.l + box.r) / 2; cy = (box.t + box.b) / 2; dirty();
+    k = Math.min((box.r - box.l) / W, (box.b - box.t) / H); cx = (box.l + box.r) / 2; cy = (box.t + box.b) / 2; dirty();
   }
   function show({ picked = -1, targets = [], last, hint, check = -1, cursor = -1, pre, preTargets = [] }) {
     marks = [...(last || []).map(s => [s, 'square', 'last']), ...(pre || []).map(s => [s, 'square', 'pre']), ...preTargets.map(s => [s, 'dot', 'predot'])];
@@ -74,5 +76,5 @@ export function makeFlat(canvas) {
     if (cursor >= 0) marks.push([cursor, 'ring', 'cursor']);
     dirty();
   }
-  return { only2d: true, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setTheme, setTurned, iconURL };
+  return { only2d: true, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setStyle() {}, setTheme, setTurned, iconURL };
 }

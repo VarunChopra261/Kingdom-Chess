@@ -4,7 +4,7 @@ import { choose } from './ai.js';
 import { makeScene } from './scene.js';
 import { makeFlat } from './flat.js';
 import { sound, setSound } from './sound.js';
-import { THEMES, theme } from './themes.js';
+import { THEMES, STYLES, theme } from './themes.js';
 import * as engine from './engine.js';
 
 const $ = id => document.getElementById(id), KEY = 'kingdom-chess-v1', { W, H, S } = E;
@@ -13,7 +13,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}
 const saved = store.get();
 // foe: 0 easy, 1 medium, 2 hard, 3 master (computer levels), 4 a friend on this device. tc: the time control.
 // side: 'w', 'b' or 'r' (surprise me). spin: turn the board for each player when two friends play.
-const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
+const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', style: 'sculpted', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
 if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 3 meant a friend
 opt.v = 2; opt.seen ??= !!saved.opt; // seen: has played or learned before, so the menu doesn't offer the lessons first
 
@@ -23,8 +23,8 @@ const stats = saved.stats || {}; // finished games against each level: { level: 
 
 // Phones whose graphics chip can't run WebGL 2 get a plain 2D board instead.
 const view = (() => { try { return makeScene($('board')); } catch (e) { console.warn(e); return makeFlat($('board')); } })();
-// Board look: 3D or 2D, and the colour theme. Both apply at once and are remembered.
-function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; const to = opt.view === '2d' ? '3D' : '2D'; $('viewB').textContent = to; $('viewB').setAttribute('aria-label', `Switch to the ${to} board`); $('viewB').hidden = !!view.only2d; layout(); }
+// Board look: 3D or 2D, the style of the 3D pieces, and the colour theme. All apply at once and are remembered.
+function look() { view.setStyle(opt.style); view.setTheme(opt.theme); view.setView(opt.view); for (const im of document.querySelectorAll('[data-pic]')) im.src = view.iconURL(+im.dataset.pic); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; const to = opt.view === '2d' ? '3D' : '2D'; $('viewB').textContent = to; $('viewB').setAttribute('aria-label', `Switch to the ${to} board`); $('viewB').hidden = !!view.only2d; layout(); }
 let g = E.newGame(), past = [], picked = -1, targets = [], last = null, hint = null, cursor = -1, busy = false, over = null, lesson = -1, epoch = 0;
 // me: the side you play against the computer. swapped: you pressed Turn. looking: how many moves in, while looking back (-1: at the game itself).
 let me = 1, swapped = false, upside = false, looking = -1, counted = false, stash = null;
@@ -196,7 +196,7 @@ function face() {
 const POINTS = [0, 1, 3, 3, 5, 9, 0, 8, 8];
 let drawn = '';
 function drawPlayers() {
-  const n = now(), key = [n, past.length, upside, me, opt.foe, past[n - 1]?.san, past[0]?.g.start, lesson].join();
+  const n = now(), key = [n, past.length, upside, me, opt.foe, opt.view, opt.style, past[n - 1]?.san, past[0]?.g.start, lesson].join();
   if (key === drawn) return; drawn = key;
   const b = boardAt(n).b; let lead = 0; for (const p of b) lead += Math.sign(p) * POINTS[Math.abs(p)];
   for (const [el, side] of [[$('plTop'), upside ? 1 : -1], [$('plBot'), upside ? -1 : 1]]) {
@@ -418,16 +418,17 @@ function openLog() {
 }
 function openSettings() {
   document.querySelector('[name=view][value="3d"]').disabled = !!view.only2d;
-  choose1('view', view.only2d ? '2d' : opt.view); choose1('theme', opt.theme); $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
+  choose1('view', view.only2d ? '2d' : opt.view); choose1('style', opt.style); choose1('theme', opt.theme); $('styleF').hidden = !!view.only2d; $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
   $('record').innerHTML = LEVEL.map((n, i) => `<tr><th scope="row">${n}</th>${(stats[i] || [0, 0, 0]).map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
   settings.showModal(); settings.scrollTop = 0;
 }
 $('tcs').innerHTML = TCS.map(t => `<label><input type="radio" name="tc" value="${t.id}"><span>${t.base ? (t.inc ? `${t.base} | ${t.inc}` : `${t.base} min`) : 'None'}</span></label>`).join('');
+$('styles').innerHTML = STYLES.map(t => `<label><input type="radio" name="style" value="${t.id}"><span>${t.name}<small>${t.note}</small></span></label>`).join('');
 $('themes').innerHTML = THEMES.map(t => `<label><input type="radio" name="theme" value="${t.id}"><span><i style="background:conic-gradient(${t.dark} 25%,${t.light} 0 50%,${t.dark} 0 75%,${t.light} 0)"></i>${t.name}</span></label>`).join('');
-for (const im of document.querySelectorAll('[data-pic]')) im.src = view.iconURL(+im.dataset.pic);
 menu.addEventListener('change', menuNotes);
-settings.addEventListener('change', () => { // settings apply at once
-  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; if (!view.only2d) opt.view = chosen('view'); opt.theme = chosen('theme');
+settings.addEventListener('change', e => { // settings apply at once
+  if (e.target.name === 'style') choose1('view', '3d'); // so the look just picked can be seen
+  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; if (!view.only2d) opt.view = chosen('view'); opt.style = chosen('style'); opt.theme = chosen('theme');
   setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
 });
 $('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = $('setBack').onclick = () => settings.close();
@@ -443,7 +444,7 @@ $('learn').onclick = $('helloB').onclick = () => { menu.close(); startLesson(0);
 $('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = () => $('rules').close();
 $('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = live;
 $('logB').onclick = openLog; $('logBack').onclick = () => $('log').close();
-$('viewB').onclick = () => { opt.view = opt.view === '2d' ? '3d' : '2d'; look(); if (picked >= 0) view.lift(picked); save(); };
+$('viewB').onclick = () => { opt.view = opt.view === '2d' ? '3d' : '2d'; look(); drawPlayers(); if (picked >= 0) view.lift(picked); save(); };
 $('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
 $('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
 $('quit').onclick = () => {
@@ -529,7 +530,7 @@ addEventListener('keydown', e => {
 // ---------- layout ----------
 $('coords').innerHTML = [...'abcdefghij'].map(c => `<span>${c}</span>`).join('') + [...'12345678'].map(c => `<span>${c}</span>`).join('');
 // How far the board reaches on screen, from the heads of the far pieces to the near rim.
-const edges = () => view.flatView() ? [view.screenAt(0, -H / 2 - .45)[1], view.screenAt(0, H / 2 + .45)[1]] : [Math.min(view.screenAt(0, -H / 2 - .4)[1], view.screenAt(0, .5 - H / 2, 1.75)[1]), view.screenAt(0, H / 2 + .5)[1]];
+const edges = () => view.flatView() ? [view.screenAt(0, -H / 2)[1], view.screenAt(0, H / 2)[1]] : [Math.min(view.screenAt(0, -H / 2 - .4)[1], view.screenAt(0, .5 - H / 2, 1.75)[1]), view.screenAt(0, H / 2 + .5)[1]];
 function layout() {
   // Side by side when the window is wide (small phones on their side count too), stacked when it is tall. An open
   // foldable is nearly square: the two sums are the size of a square each way, and the bigger board wins.
@@ -551,9 +552,16 @@ function layout() {
     view.fit({ l: 0, r: w, t: top + gap + strip + 6, b: bar - gap - strip - 6 }); const [a, z] = edges();
     plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
   }
-  const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, fs = Math.max(wide ? 11 : 10, Math.min(15, c * .3));
+  const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, flat = view.flatView(), t = theme(opt.theme), rim = wide || opt.style === 'classic', fs = Math.max(wide && !flat ? 11 : 10, Math.min(flat ? 18 : 15, c * (flat ? .22 : .3)));
+  on('inner', !rim && !flat); // where the numbers go in 3D: on the rim, or inside the squares when a phone cuts the rim off
   for (let i = 0; i < labels.length; i++) {
-    const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : wide ? view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W))) : view.screenAt(-W / 2 + .13, k * ((H - 1) / 2 - (i - W)) - .34); // on a phone the numbers sit inside the squares
+    const st = labels[i].style; st.color = flat ? ((i < W ? i + (upside ? H - 1 : 0) : i - W + (upside ? W - 1 : 0)) & 1 ? t.dark : t.light) : ''; st.textShadow = flat ? 'none' : ''; st.opacity = flat ? 1 : '';
+    if (flat) { // on the 2D board: letters in the bottom right corner of the squares, numbers in the top left, each in the colour of the other squares
+      st.fontSize = fs + 'px'; const pad = c * .05, [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2) + .5, H / 2) : view.screenAt(-W / 2, k * ((H - 1) / 2 - (i - W)) - .5);
+      st.transform = i < W ? `translate(${Math.round(x - pad - labels[i].offsetWidth)}px,${Math.round(y - pad * .6 - labels[i].offsetHeight)}px)` : `translate(${Math.round(x + pad)}px,${Math.round(y + pad)}px)`;
+      continue;
+    }
+    const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : rim ? view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W))) : view.screenAt(-W / 2 + .13, k * ((H - 1) / 2 - (i - W)) - .34);
     labels[i].style.fontSize = fs + 'px'; labels[i].style.transform = `translate(${Math.round(x - labels[i].offsetWidth / 2)}px,${Math.round(y - labels[i].offsetHeight / 2)}px)`;
   }
 }

@@ -1,4 +1,4 @@
-// Builds the pieces in models/pieces.js and the scenery in models/*.sculta (with Sculta), then packs the meshes into src/meshes.js.
+// Builds the pieces in models/pieces.js, and the first pieces (models/classic/) and the scenery (models/) with Sculta, then packs the meshes into src/meshes.js.
 // node tools/build-models.js
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +23,7 @@ for (const [name, parts] of Object.entries(pieces)) {
   }
   pack(name, pos, nor, col, idx);
 }
-for (const file of readdirSync(dir).filter(f => f.endsWith('.sculta')).sort()) {
+for (const file of ['', 'classic/'].flatMap(d => readdirSync(dir + d).filter(f => f.endsWith('.sculta')).sort().map(f => d + f))) {
   const name = file.slice(0, -7), glb = dir + name + '.glb';
   execFileSync('npx', ['-y', 'sculta-3d@0.4.7', 'eval', '--scene', '--out', glb, dir + file], { stdio: ['ignore', 'ignore', 'inherit'] });
   const b = readFileSync(glb), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
