@@ -63,7 +63,7 @@ export function makeFlat(canvas) {
   function fit(box) {
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    k = Math.min((box.r - box.l) / (W + .9), (box.b - box.t) / (H + .9)); cx = (box.l + box.r) / 2; cy = (box.t + box.b) / 2; dirty();
+    k = Math.min((box.r - box.l) / (W + (box.r - box.l > innerWidth * .8 ? .12 : .9)), (box.b - box.t) / (H + .9)); cx = (box.l + box.r) / 2; cy = (box.t + box.b) / 2; dirty();
   }
   function show({ picked = -1, targets = [], last, hint, check = -1, cursor = -1, pre, preTargets = [] }) {
     marks = [...(last || []).map(s => [s, 'square', 'last']), ...(pre || []).map(s => [s, 'square', 'pre']), ...preTargets.map(s => [s, 'dot', 'predot'])];
