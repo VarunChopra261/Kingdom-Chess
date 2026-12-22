@@ -92,7 +92,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
 | `src/sound.js` | Plays the sounds in `src/sounds/`, with simple tones made in code if one can't load |
-| `src/sounds/` | Sounds generated with ElevenLabs: soft wooden moves, captures and castling, and quiet piano notes for check, promotion and the end of a game |
+| `src/sounds/` | Sounds generated with ElevenLabs: soft wooden moves, captures and castling, and quiet piano notes for check, promotion and results, with a melodic chime for a win |
 | `models/pieces.js` | Source for the pieces, sculpted with `tools/sculpt.js` |
 | `models/classic/` | Source for the Classic pieces |
 | `models/*.sculta` | Source for the island and the scenery |

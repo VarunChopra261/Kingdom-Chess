@@ -43,6 +43,6 @@ export function sound(name) {
     if (!clip) return TONES[name]();
     const s = ctx.createBufferSource(); s.buffer = clip;
     if (KIND[name] === 'piece') s.playbackRate.value = .96 + Math.random() * .08; // no two knocks sound quite the same
-    s.connect(out); s.start();
+    s.connect(out); s.start(ctx.currentTime + (KIND[name] === 'end' ? .25 : 0)); // a result waits for the last knock to fade
   } catch { /* no audio here */ }
 }

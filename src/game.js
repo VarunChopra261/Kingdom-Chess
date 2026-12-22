@@ -304,7 +304,7 @@ async function commit(m) {
   view.lift(null); view.show({ last }); if (lesson < 0) { drawPlayers(); drawClocks(); }
   const check = E.inCheck(g.b, g.turn);
   const live = castle ? `${SIDE[side]} castles.` : `${SIDE[side]} ${pieceName(p)} to ${E.name(to(m))}${taken ? `, capturing the ${pieceName(taken)}` : ''}${promo(m) ? `, becoming a ${NAMES[promo(m)]}` : ''}.`;
-  await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m)) sound('promote'); });
+  await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m) && !over) sound('promote'); });
   if (my !== epoch) return;
   $('live').textContent = live + (check ? ' Check!' : ''); busy = false;
   if (lesson >= 0) return afterLesson(taken);
