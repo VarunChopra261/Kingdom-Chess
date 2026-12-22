@@ -8,9 +8,9 @@ Play the computer at four levels, or a friend on the same device. It runs in the
 
 ### Watch it in action
 
-[![A 75-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer levels, hints and the move list, the themes and 2D board, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
+[![A 75-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer levels, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
 
-A 75-second tour, narrated and captioned: the new pieces, the lessons, the computer levels, hints and the move list, the five themes, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
+A 75-second tour, narrated and captioned: the new pieces, the lessons, the computer levels, hints and the move list, both 3D looks and the 2D board, the five themes, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
 
 ## Download
 
@@ -23,7 +23,7 @@ Get the newest version from the [Releases page](../../releases/latest).
 | Linux | `.AppImage` or `.deb` | Make the AppImage executable and run it, or install the `.deb`. |
 | Android 6 or newer | `kingdom-chess-…-android.apk` | Open the file and allow your browser to install apps when asked. |
 
-The warnings appear because the apps aren't signed by Microsoft or Apple, which needs paid developer accounts. Windows and Linux apps update themselves. On a Mac or Android, the game shows a **Get version …** button when a newer one is out, which works once this repository is public. iPhone isn't supported yet, because installing apps there needs a paid Apple developer account.
+The warnings appear because the apps aren't signed by Microsoft or Apple, which needs paid developer accounts. Windows and Linux apps update themselves. On a Mac or Android, the game shows a **Get version …** button when a newer one is out: tap it and download the new file from the page that opens. iPhone isn't supported yet, because installing apps there needs a paid Apple developer account.
 
 ## Rules
 
@@ -50,10 +50,11 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
 - A 3D board, or a flat 2D board like most chess sites: tap **2D** or **3D** next to the message to switch
-- Two looks for the 3D board, New and Classic, in **Menu › Settings**
+- Two looks for the 3D pieces and board, New and Classic, in **Menu › Settings**
 - Soft wooden piece sounds, with a volume slider and a switch for each kind, and one tap in the menu to turn all sound off
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
+- Fits phones, tablets, foldables, split screen and computers, upright or sideways
 - Play as White, Black or a surprise, and turn the board whenever you like
 - Every game’s moves in chess notation, in **Menu › Moves**: tap one to look back, or copy them all. It lists the game you’re playing, or the last one you finished
 - The pieces each side has captured, and who is ahead
@@ -88,6 +89,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/ai.js`, `src/worker.js` | Built-in computer player: alpha-beta search in a web worker. It plays Easy and Medium, and Hard and Master when Fairy-Stockfish can't run |
 | `src/engine.js` | Talks to Fairy-Stockfish in `vendor/fsf/` over UCI, the text protocol chess engines use |
 | `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). |
+| `src/flat.js` | A plain 2D board for devices that can't run the 3D one |
 | `src/pieces2d.js` | The flat pieces of the 2D board, drawn as SVG |
 | `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
@@ -98,6 +100,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `models/*.sculta` | Source for the island and the scenery |
 | `src/meshes.js` | Generated from the models by `npm run models` |
 | `tools/selfplay.js` | Plays the computer against itself to check that games finish fairly |
+| `index.html` | The page: layout, menus and styles |
 | `apps/desktop/main.cjs` | Desktop app (Electron); installer settings are under `build` in `package.json` |
 | `android/` | Android app (Capacitor) |
 | `assets/logo/` | The logo: full, stacked, symbol, dark-background and one-colour versions, and the app icon |
