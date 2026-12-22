@@ -1,9 +1,0 @@
-# King: the biggest piece. A solid gold crown with five tall points and a cross, and a gold hem.
-_k = revolve([(0,0),(0.37,0),(0.40,0.03),(0.40,0.12),(0.34,0.17),(0.24,0.23),(0.19,0.42),(0.21,0.52),(0.27,0.60),(0,0.60)], segs=36)
-king = _k | smooth(40) | mat("body")
-hem = torus(0.385, 0.045, segs=40, rings=10, at=(0,0,0.075)) | smooth(60) | mat("trim")
-crown = revolve([(0,0.56),(0.27,0.56),(0.30,0.60),(0.30,0.66),(0.28,0.68),(0.33,0.84),(0.22,0.86),(0.12,0.94),(0,0.96)], segs=40) | smooth(40) | mat("trim")
-points = cone(0.125, 0.02, 0.26, segs=12, at=(0.265,0,0.94)) | radial(5) | smooth(40) | mat("trim")
-tips = sphere(0.055, segs=14, at=(0.265,0,1.08)) | radial(5) | smooth(60) | mat("jewel")
-jewels = sphere(0.05, segs=12, at=(0.30,0,0.74)) | radial(10) | smooth(60) | mat("jewel")
-cross = box(0.12,0.12,0.42, at=(0,0,1.15)) | add(box(0.36,0.12,0.12, at=(0,0,1.20))) | bevel(all, 0.012) | mat("glow")

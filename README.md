@@ -49,7 +49,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 ## Features
 
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
-- A 3D board, or a flat 2D board like most chess sites, switched in Settings
+- A 3D board, or a flat 2D board like most chess sites: tap **2D** or **3D** next to the message to switch
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
 - Play as White, Black or a surprise, and turn the board whenever you like
@@ -89,7 +89,8 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/themes.js` | Colour themes |
 | `src/game.js` | Turns, controls, tutorial and menus |
 | `src/sound.js` | Sounds made in code |
-| `models/*.sculta` | Source for every piece, island and prop |
+| `models/pieces.js` | Source for the pieces, sculpted with `tools/sculpt.js` |
+| `models/*.sculta` | Source for the island and the scenery |
 | `src/meshes.js` | Generated from the models by `npm run models` |
 | `tools/selfplay.js` | Plays the computer against itself to check that games finish fairly |
 | `apps/desktop/main.cjs` | Desktop app (Electron); installer settings are under `build` in `package.json` |
@@ -102,7 +103,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `scripts/check.sh` | Every fast check; CI and the Claude Code stop hook run it |
 | `CLAUDE.md`, `.claude/`, `REVIEW.md` | Instructions, safety rules, a stop hook and a verify skill for Claude Code |
 
-The models are sculpted with [Sculta](https://github.com/wrong-nebula/sculta).
+The island and the scenery are sculpted with [Sculta](https://github.com/wrong-nebula/sculta).
 
 ## Testing
 
