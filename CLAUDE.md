@@ -12,5 +12,7 @@ Test command: `npm test`. Full check, the same one CI runs: `bash scripts/check.
 - The desktop (Electron, `apps/desktop/`) and Android (Capacitor, `android/`) apps both show a copy of the game that `tools/build-www.js` puts in `www/`. Never edit `www/`.
 - Every push to `main` that touches the game runs `.github/workflows/release.yml`, which publishes a new release that installed apps update to. Version numbers come from the run number, so never set them by hand.
 - The Android signing key lives only in the `ANDROID_SIGNING` secret and the owner's backup. A different key stops every installed phone from updating, so never replace it or commit a keystore.
+- `src/flat.js` is the 2D board for phones without WebGL 2. It must offer the same functions as `src/scene.js`. Its pictures in `src/pieces/` are made by `tools/build-pieces.js`, so run that after changing a piece model.
+- `layout()` in `src/game.js` picks the layout from the window's shape: `wide` (side panel), `slim` (small phone on its side), `compact` and `tiny` (split screen, foldables). Check a layout change at 240×320, 360×300, 412×420, 568×320, 640×360, 673×841 and 841×673 too, with text at 130%.
 - Players are often on phones, so a change to `src/scene.js` or the layout must keep every square tappable. The verify skill has the check.
 - Never merge pull requests. The owner merges, because nothing else reviews changes to `main`.

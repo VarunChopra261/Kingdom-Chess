@@ -214,8 +214,9 @@ export function makeScene(canvas) {
   // ---- camera: fit the board in the free part of the window ----
   const corners = []; for (const x of [-5.35, 5.35]) corners.push([x, 0, 4.4], [x, 1.5, -4.0], [x, 0, -4.3]);
   function fit(box) {
-    const w = innerWidth, h = innerHeight, key = [w, h, ...Object.values(box), devicePixelRatio, flat].join(); if (key === fitted) return; fitted = key;
-    gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.setSize(w, h, false);
+    lastBox = box;
+    const w = innerWidth, h = innerHeight, key = [w, h, ...Object.values(box), devicePixelRatio, flat, detail].join(); if (key === fitted) return; fitted = key;
+    gl.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.5, 1][detail])); gl.setSize(w, h, false);
     const res = gl.getDrawingBufferSize(new THREE.Vector2()); lines.uniforms.uRes.value.copy(res); lines.uniforms.uWidth.value = 1.5 * gl.getPixelRatio();
     const bw = box.r - box.l, bh = box.b - box.t, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
     if (flat) { // straight down, White at the bottom
@@ -224,8 +225,8 @@ export function makeScene(canvas) {
       cam2.position.set(0, 40, 0); cam2.up.set(0, 0, -1); cam2.lookAt(0, 0, 0); cam2.updateProjectionMatrix(); cam2.updateMatrixWorld();
       return dirty();
     }
-    cam3.aspect = w / h; cam3.clearViewOffset();
-    const tilt = h > w * 1.2 ? 1.12 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    cam3.aspect = w / h; cam3.clearViewOffset(); // stacked layouts look from higher up, so tall pieces don't cover small squares
+    const tilt = bw > w * .8 ? 1.12 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     let d = 40, q;
     for (let i = 0; i < 12; i++) {
       cam3.position.copy(dir).multiplyScalar(d); cam3.lookAt(0, 0, 0); cam3.updateMatrixWorld(); cam3.updateProjectionMatrix();
@@ -240,7 +241,21 @@ export function makeScene(canvas) {
   const screenAt = (x, z, y = 0) => project(new THREE.Vector3(x, y, z));
   const flatView = () => flat;
 
+  // Weak graphics chips: when moves play below about 25 frames a second, draw fewer pixels, then drop the shadows.
+  let detail = 0, lastBox = null, before = 0, slow = 0, seen = 0;
+  function pace(t) {
+    const dt = t - before; before = t; if (!tweens.size || dt > 500) return; // still, or back from the background
+    seen++; if (dt > 40) slow++;
+    if (seen < 30) return;
+    if (slow > 20 && detail < 2) {
+      detail++;
+      if (detail === 2) { gl.shadowMap.enabled = false; for (const m of [solid, rough, light, dark]) m.needsUpdate = true; }
+      if (lastBox) fit(lastBox);
+    }
+    seen = slow = 0;
+  }
   function frame(t) {
+    pace(t);
     for (const w of tweens) { const k = Math.max(0, Math.min(1, (t - w.start) / w.ms)); w.fn(k); need = true; if (k >= 1) { tweens.delete(w); w.done(); } }
     if (pulse.length && !still.matches) { const k = 1 + Math.sin(t / 260) * .08; pulse.forEach(o => o.scale.set(k, 1, k)); need = true; }
     if (need) { need = false; gl.render(scene, cam); }
