@@ -8,9 +8,9 @@ Play the computer at four levels, or a friend on the same device. It runs in the
 
 ### Watch it in action
 
-[![A one-minute video of Kingdom Chess: meeting the Unicorn and Dragon, a game against the computer, the themes and 2D board, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
+[![A 75-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer levels, hints and the move list, the themes and 2D board, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
 
-A one-minute tour, with sound: the new pieces, a game against the computer, the themes and the 2D board, and a checkmate with the Dragon. The music was made with [ElevenLabs](https://elevenlabs.io/music).
+A 75-second tour, narrated and captioned: the new pieces, the lessons, the computer levels, hints and the move list, the five themes, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
 
 ## Download
 
