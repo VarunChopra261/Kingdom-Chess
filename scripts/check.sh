@@ -8,6 +8,7 @@ for f in src/*.js tools/*.js; do node --check "$f" 2>&1 || fail+=("syntax: $f");
 npm test --silent || fail+=("npm test")
 
 # meshes.js must hold a mesh for every model source
+for n in pawn rook knight bishop queen king unicorn dragon; do grep -q "\"$n\":" src/meshes.js || fail+=("missing mesh: $n (run npm run models)"); done
 for m in models/*.sculta; do n=$(basename "$m" .sculta); grep -q "\"$n\":" src/meshes.js || fail+=("missing mesh: $n (run npm run models)"); done
 
 # the three.js version in the import map must stay pinned
