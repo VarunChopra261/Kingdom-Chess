@@ -15,7 +15,7 @@ const saved = store.get();
 // side: 'w', 'b' or 'r' (surprise me). spin: turn the board for each player when two friends play.
 const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
 if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 3 meant a friend
-opt.v = 2;
+opt.v = 2; opt.seen ??= !!saved.opt; // seen: has played or learned before, so the menu doesn't offer the lessons first
 
 const LEVEL = ['Easy', 'Medium', 'Hard', 'Master'], FACE = [P, N, R, Q]; // each computer level, and the piece that stands for it
 let recent = saved.recent || null; // the last finished game, for the Moves page: { game, over, clock, me, foe, on: when it ended }
@@ -24,7 +24,7 @@ const stats = saved.stats || {}; // finished games against each level: { level: 
 // Phones whose graphics chip can't run WebGL 2 get a plain 2D board instead.
 const view = (() => { try { return makeScene($('board')); } catch (e) { console.warn(e); return makeFlat($('board')); } })();
 // Board look: 3D or 2D, and the colour theme. Both apply at once and are remembered.
-function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; layout(); }
+function look() { view.setTheme(opt.theme); view.setView(opt.view); $('sky').style.background = theme(opt.theme).sky; document.body.dataset.view = opt.view; document.body.dataset.theme = opt.theme; const to = opt.view === '2d' ? '3D' : '2D'; $('viewB').textContent = to; $('viewB').setAttribute('aria-label', `Switch to the ${to} board`); $('viewB').hidden = !!view.only2d; layout(); }
 let g = E.newGame(), past = [], picked = -1, targets = [], last = null, hint = null, cursor = -1, busy = false, over = null, lesson = -1, epoch = 0;
 // me: the side you play against the computer. swapped: you pressed Turn. looking: how many moves in, while looking back (-1: at the game itself).
 let me = 1, swapped = false, upside = false, looking = -1, counted = false, stash = null;
@@ -141,7 +141,7 @@ const LESSONS = [
 function startLesson(i) {
   if (lesson < 0) { if (looking >= 0) live(); engine.stop(); stash = { g, past, last, over, clock: packClock(), me, swapped, counted }; } // the game waits while you learn
   epoch++; lesson = i; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; clear();
-  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; pre = null; prePick = -1; preTargets = []; $('next').classList.remove('go'); face(); view.setBoard(g.b); showEnd(false); refresh(); layout();
+  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; pre = null; prePick = -1; preTargets = []; $('next').classList.remove('go'); $('next').textContent = i + 1 < LESSONS.length ? 'Next' : 'Finish'; face(); view.setBoard(g.b); showEnd(false); refresh(); layout();
 }
 function leaveLesson() {
   epoch++; lesson = -1; busy = false; hint = null; cursor = -1; clear(); $('next').classList.remove('go');
@@ -387,11 +387,18 @@ const menu = $('menu'), settings = $('settings');
 function menuNotes() {
   $('sideF').hidden = +chosen('foe') === FRIEND;
   const t = TCS.find(x => x.id === chosen('tc')); $('tcNote').textContent = t?.base ? `${t.group}: ${t.base} min each${t.inc ? `, plus ${t.inc} sec a move` : ''}` : '';
+  $('engineNote').hidden = ![2, 3].includes(+chosen('foe'));
+  $('moreN').textContent = [+chosen('foe') === FRIEND ? '' : { w: 'You play White', b: 'You play Black', r: 'White or Black by surprise' }[chosen('side')], t?.base ? `${t.base} min clock` : 'no clock', +chosen('setup') ? 'shuffled setup' : 'classic setup'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
 }
+// A game that would be lost: moves have been played and it isn't over.
+const inPlay = () => { const x = lesson < 0 ? { past, over } : stash; return x.past.length > 0 && !x.over; };
 function openMenu() {
   choose1('foe', opt.foe); choose1('setup', +opt.shuffle); choose1('tc', opt.tc); choose1('side', opt.side); menuNotes();
-  $('resume').hidden = lesson < 0 && (!!over || !past.length); $('play').textContent = $('resume').hidden ? 'Play' : 'Start a new game'; 
-  $('logB').disabled = !past.length && !recent; $('logN').textContent = past.length ? (over ? 'The game you just finished' : 'This game so far, in chess notation') : recent ? 'Your last game, in chess notation' : 'Each game’s moves show up here';
+  // The gold button is the likeliest next step: the lessons for a newcomer, then the game in progress, then a new game.
+  const going = inPlay(), fresh = !opt.seen && !going;
+  $('hello').hidden = !fresh; $('menuX').hidden = fresh; $('newT').hidden = fresh; $('more').open = false;
+  $('resume').hidden = lesson < 0 && !going; $('play').textContent = going ? 'Start a new game' : fresh ? 'Skip and play' : 'Play'; $('play').classList.toggle('go', !fresh && !going);
+  $('logB').hidden = !past.length && !recent; $('logN').textContent = past.length ? (over ? 'The game you just finished' : 'This game so far, in chess notation') : 'Your last game, in chess notation';
   menu.showModal(); menu.scrollTop = 0;
 }
 function openLog() {
@@ -424,24 +431,32 @@ settings.addEventListener('change', () => { // settings apply at once
   setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
 });
 $('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = $('setBack').onclick = () => settings.close();
-$('play').onclick = () => { opt.foe = +chosen('foe'); opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
+// The dialog that asks before something can't be taken back. yes: what its button does.
+let yes = null;
+function ask(title, text, button, then, draw = false) {
+  $('aT').textContent = title; $('aS').textContent = text; $('askYes').textContent = button; $('askDraw').hidden = !draw; yes = then; $('ask').showModal();
+}
+$('play').onclick = () => (inPlay() ? ask('Start a new game?', 'This ends the game you’re playing now, and you can’t get it back.', 'Start new game', newGame) : newGame());
+const newGame = () => { opt.seen = true; opt.foe = +chosen('foe'); opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
 $('resume').onclick = $('menuX').onclick = () => menu.close();
-$('learn').onclick = () => { menu.close(); startLesson(0); };
+$('learn').onclick = $('helloB').onclick = () => { menu.close(); startLesson(0); };
 $('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = () => $('rules').close();
 $('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = live;
 $('logB').onclick = openLog; $('logBack').onclick = () => $('log').close();
+$('viewB').onclick = () => { opt.view = opt.view === '2d' ? '3d' : '2d'; look(); if (picked >= 0) view.lift(picked); save(); };
 $('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
 $('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
 $('quit').onclick = () => {
   if (over || !past.length) return;
-  $('aT').textContent = solo() ? 'Resign this game?' : 'End this game?'; $('aS').textContent = solo() ? 'The computer wins, and it goes on your record.' : `If ${SIDE[g.turn]} resigns, ${SIDE[-g.turn]} wins.`;
-  $('askYes').textContent = solo() ? 'Resign' : `${SIDE[g.turn]} resigns`; $('askDraw').hidden = solo(); $('ask').showModal();
+  const resign = () => giveUp(solo() ? -me : -g.turn, 'resign');
+  if (solo()) ask('Resign this game?', 'The computer wins, and it goes on your record.', 'Resign', resign);
+  else ask('End this game?', `If ${SIDE[g.turn]} resigns, ${SIDE[-g.turn]} wins.`, `${SIDE[g.turn]} resigns`, resign, true);
 };
-$('askNo').onclick = () => $('ask').close();
-$('askYes').onclick = () => { $('ask').close(); giveUp(solo() ? -me : -g.turn, 'resign'); };
+$('askNo').onclick = () => { $('ask').close(); if (menu.open) menu.close(); };
+$('askYes').onclick = () => { $('ask').close(); yes(); };
 $('askDraw').onclick = () => { $('ask').close(); giveUp(0, 'agreed'); };
-$('leave').onclick = leaveLesson; $('reset').onclick = () => startLesson(lesson);
-$('next').onclick = () => { if (lesson + 1 < LESSONS.length) return startLesson(lesson + 1); leaveLesson(); openMenu(); };
+$('leave').onclick = () => { leaveLesson(); if (!opt.seen) openMenu(); }; $('reset').onclick = () => startLesson(lesson);
+$('next').onclick = () => { if (lesson + 1 < LESSONS.length) return startLesson(lesson + 1); opt.seen = true; leaveLesson(); save(); openMenu(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { // a tap outside closes it
   const r = d.getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   if (e.target === d && out && d !== promoDialog) d.close();
@@ -520,25 +535,25 @@ function layout() {
   // foldable is nearly square: the two sums are the size of a square each way, and the bigger board wins.
   const w = innerWidth, h = innerHeight, wide = w > h * 1.15 && (h <= 480 ? w > 480 : w > 720 && (w - 394) / 10.9 > (h - 170) / 9.3 * .9), short = h <= 480, ended = document.body.classList.contains('ended'), compact = !wide && h < w * .83 + (ended ? 340 : 270);
   const plTop = $('plTop'), plBot = $('plBot'), on = (name, v) => document.body.classList.toggle(name, v);
-  on('wide', wide); on('short', wide && short); on('slim', wide && w <= 720); on('compact', compact); on('tiny', compact && h < 380); on('timed', !!clock); on('tight', false);
+  on('wide', wide); on('short', wide && short); on('slim', wide && w <= 720); on('compact', compact); on('tiny', compact && h < 380); on('timed', !!clock); on('tight', false); on('roomy', !wide && h > w * 1.9);
   if (wide) on('tight', $('side').scrollHeight > $('side').clientHeight + 1);
   const top = $('top').getBoundingClientRect().bottom, bar = $('bar').getBoundingClientRect().top;
   if (wide) {
     const m = short ? 10 : 24;
     plTop.style.top = plBot.style.top = '';
     view.fit({ l: short ? 24 : 30, r: $('side').getBoundingClientRect().left - (short ? 10 : 24), t: m, b: h - m });
-  } else if (lesson >= 0) view.fit({ l: 4, r: innerWidth - 4, t: top + 8, b: bar - 8 });
+  } else if (lesson >= 0) view.fit({ l: 0, r: w, t: top + 8, b: bar - 8 });
   else if (compact) {
     const strip = plTop.offsetHeight; plTop.style.top = plBot.style.top = Math.round(top + 5) + 'px';
-    view.fit({ l: 4, r: w - 4, t: top + (strip ? strip + 5 : 0) + 6, b: bar - 6 });
+    view.fit({ l: 0, r: w, t: top + (strip ? strip + 5 : 0) + 6, b: bar - 6 });
   } else {
-    const strip = 42, gap = 8;
-    view.fit({ l: 4, r: innerWidth - 4, t: top + gap + strip + 6, b: bar - gap - strip - 6 }); const [a, z] = edges();
+    const strip = plTop.offsetHeight || 42, gap = 8;
+    view.fit({ l: 0, r: w, t: top + gap + strip + 6, b: bar - gap - strip - 6 }); const [a, z] = edges();
     plTop.style.top = Math.round(Math.max(top + gap, a - 6 - strip)) + 'px'; plBot.style.top = Math.round(z + 6) + 'px';
   }
-  const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, fs = Math.max(11, Math.min(15, c * .3));
+  const c = cell(), k = upside ? -1 : 1, labels = $('coords').children, fs = Math.max(wide ? 11 : 10, Math.min(15, c * .3));
   for (let i = 0; i < labels.length; i++) {
-    const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W)));
+    const [x, y] = i < W ? view.screenAt(k * (i - (W - 1) / 2), H / 2 + .32) : wide ? view.screenAt(-W / 2 - .3, k * ((H - 1) / 2 - (i - W))) : view.screenAt(-W / 2 + .13, k * ((H - 1) / 2 - (i - W)) - .34); // on a phone the numbers sit inside the squares
     labels[i].style.fontSize = fs + 'px'; labels[i].style.transform = `translate(${Math.round(x - labels[i].offsetWidth / 2)}px,${Math.round(y - labels[i].offsetHeight / 2)}px)`;
   }
 }

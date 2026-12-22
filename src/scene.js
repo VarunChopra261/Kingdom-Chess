@@ -50,8 +50,13 @@ function outline(color, width) {
 export function makeScene(canvas) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(24, 1, 1, 160), cam2 = new THREE.OrthographicCamera();
+  const scene = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(24, 1, 1, 400), cam2 = new THREE.OrthographicCamera();
   let cam = cam3, flat = false;
+  // Seen from above, a piece shows only its top. So each one leans away from the camera, its base still flat on the
+  // square, which shows its side. k: how far the top moves back for each unit of height; y: how tall it is drawn;
+  // s: how wide; z: how far forward on its square it stands. Taller pieces would cover the squares behind them.
+  const LEAN = { stacked: { k: .56, y: .69, s: .88, z: .1 }, wide: { k: .26, y: .84, s: .92, z: .07 } };
+  let lean = LEAN.wide;
   const lights = () => { const l = [new THREE.HemisphereLight('#ffffff', '#9a8fd0', 1.9)], s = new THREE.DirectionalLight('#fff2d8', 2.4); s.position.set(-8, 15, 7); l.push(s); return l; };
   const [hemi, sun] = lights(); scene.add(hemi, sun); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 40 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .03; sun.shadow.radius = 4;
@@ -120,9 +125,14 @@ export function makeScene(canvas) {
   function dress(o, p) {
     o.userData.p = p;
     const [body, edge, pic] = o.children;
-    body.geometry = edge.geometry = shape(p); body.rotation.y = edge.rotation.y = facing(p);
+    body.geometry = edge.geometry = shape(p); slant(o);
     pic.material.map = icons[p]?.texture || drawIcon(p); pic.material.needsUpdate = true;
     o.scale.setScalar(size(p)); pic.scale.setScalar(.98 / size(p));
+  }
+  const skew = new THREE.Matrix4();
+  function slant(o) {
+    skew.set(lean.s, 0, 0, 0, 0, lean.y, 0, 0, 0, -lean.k * lean.y, lean.s, lean.z, 0, 0, 0, 1);
+    for (const m of [o.children[0], o.children[1]]) { m.matrixAutoUpdate = false; m.matrix.makeRotationY(facing(o.userData.p)).premultiply(skew); m.matrixWorldNeedsUpdate = true; }
   }
   function spawn(s, p) {
     const o = new THREE.Group(); o.position.copy(place(s)); o.userData.s = s; scene.add(o);
@@ -204,29 +214,33 @@ export function makeScene(canvas) {
   // Pieces are tall, so a tap on a piece's body counts as a tap on its square.
   function pick(x, y, want) {
     aim(x, y);
-    const t = ray.intersectObjects(tiles, false)[0]?.object.userData.s;
+    const hit = ray.intersectObjects(tiles, false)[0], t = hit?.object.userData.s;
     const p = flat ? t : ray.intersectObjects([...pieces.values()], true).find(h => h.object.visible)?.object.parent.userData.s;
     if (want?.(t)) return t; if (want?.(p)) return p;
+    if (hit && Math.hypot(hit.point.x - hit.object.position.x, hit.point.z - hit.object.position.z) < .16) return t; // the very middle of a square is always that square, even behind a tall crown
     return p ?? t ?? -1;
   }
   function drag(x, y) { if (!held) return; aim(x, y); plane.set(new THREE.Vector3(0, 1, 0), -.5); const v = ray.ray.intersectPlane(plane, new THREE.Vector3()); if (v) { held.position.copy(v); held.position.y += .1; dirty(); } }
 
   // ---- camera: fit the board in the free part of the window ----
-  const corners = []; for (const x of [-5.35, 5.35]) corners.push([x, 0, 4.4], [x, 1.5, -4.0], [x, 0, -4.3]);
+  const edge = (x, z) => [[-x, 0, z], [x, 0, z]], TOP = 1.6; // TOP: how high the tallest piece reaches
   function fit(box) {
     lastBox = box;
     const w = innerWidth, h = innerHeight, key = [w, h, ...Object.values(box), devicePixelRatio, flat, detail].join(); if (key === fitted) return; fitted = key;
     gl.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.5, 1][detail])); gl.setSize(w, h, false);
     const res = gl.getDrawingBufferSize(new THREE.Vector2()); lines.uniforms.uRes.value.copy(res); lines.uniforms.uWidth.value = 1.5 * gl.getPixelRatio();
     const bw = box.r - box.l, bh = box.b - box.t, cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
-    if (flat) { // straight down, White at the bottom
-      const k = Math.min(bw / (W + .9), bh / (H + .9));
+    if (flat) { // straight down, White at the bottom; the rim runs off the sides of a phone
+      const k = Math.min(bw / (W + (bw > w * .8 ? .12 : .9)), bh / (H + .9));
       Object.assign(cam2, { left: -cx / k, right: (w - cx) / k, top: cy / k, bottom: -(h - cy) / k, near: 1, far: 100 });
       cam2.position.set(0, 40, 0); cam2.up.set(0, 0, -1); cam2.lookAt(0, 0, 0); cam2.updateProjectionMatrix(); cam2.updateMatrixWorld();
       return dirty();
     }
-    cam3.aspect = w / h; cam3.clearViewOffset(); // stacked layouts look from higher up, so tall pieces don't cover small squares
-    const tilt = bw > w * .8 ? 1.12 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    // Stacked layouts look from higher up and further away, and let the rim run off the sides, so the squares are as big as the screen allows.
+    const stacked = bw > w * .8, tilt = stacked ? 1.22 : 1.04, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    if (lean !== (lean = stacked ? LEAN.stacked : LEAN.wide)) for (const o of pieces.values()) slant(o);
+    const side = stacked ? 5.06 : 5.35, corners = [...edge(side, stacked ? 4 : 4.4), [0, 0, 4.4], [0, lean.y * TOP, -3.5 - lean.k * lean.y * TOP], ...edge(side, -4.3)];
+    cam3.fov = stacked ? 10 : 24; cam3.aspect = w / h; cam3.clearViewOffset();
     let d = 40, q;
     for (let i = 0; i < 12; i++) {
       cam3.position.copy(dir).multiplyScalar(d); cam3.lookAt(0, 0, 0); cam3.updateMatrixWorld(); cam3.updateProjectionMatrix();
@@ -234,11 +248,19 @@ export function makeScene(canvas) {
       for (const c of corners) { const v = new THREE.Vector3(...c).project(cam3), x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; q.l = Math.min(q.l, x); q.r = Math.max(q.r, x); q.t = Math.min(q.t, y); q.b = Math.max(q.b, y); }
       d *= Math.max((q.r - q.l) / bw, (q.b - q.t) / bh);
     }
-    cam3.setViewOffset(w, h, (q.l + q.r) / 2 - cx, (q.t + q.b) / 2 - cy, w, h); dirty();
+    cam3.setViewOffset(w, h, (q.l + q.r) / 2 - cx, (q.t + q.b) / 2 - cy, w, h);
+    // A tall phone has height to spare, so the squares are drawn a little taller than they would look.
+    const tall = stacked ? Math.max(1, Math.min(1.15, bh / (q.b - q.t))) : 1;
+    if (tall > 1) { // stretch about the middle of the free space
+      const e = cam3.projectionMatrix.elements, mid = 1 - 2 * cy / h;
+      for (let i = 1; i < 16; i += 4) e[i] = e[i] * tall + mid * (1 - tall) * e[i + 2];
+      cam3.projectionMatrixInverse.copy(cam3.projectionMatrix).invert();
+    }
+    dirty();
   }
   const project = v => { v.project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
   const screen = s => project(place(s));
-  const screenAt = (x, z, y = 0) => project(new THREE.Vector3(x, y, z));
+  const screenAt = (x, z, y = 0) => project(new THREE.Vector3(x, y * lean.y, z - y * lean.y * lean.k)); // y: a height on a piece, which leans
   const flatView = () => flat;
 
   // Weak graphics chips: when moves play below about 25 frames a second, draw fewer pixels, then drop the shadows.

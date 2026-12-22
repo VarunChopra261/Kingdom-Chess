@@ -28,7 +28,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <style>
 #sky{position:fixed;inset:0;background:linear-gradient(#5fb6f0,#a9dcfb 55%,#fde3c7)}
 #board{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#coords span{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;color:#fff;text-shadow:0 1px 3px #3b2a1c;line-height:1}
+body:not(.wide) #coords span:nth-child(n+11){color:#1d1747;text-shadow:none;opacity:.8}#coords span{position:fixed;left:0;top:0;pointer-events:none;font-weight:600;color:#fff;text-shadow:0 1px 3px #3b2a1c;line-height:1}
 </style>
 <div id="sky" aria-hidden="true"></div>
 <canvas id="board" tabindex="0" role="application" aria-label="Chessboard, 10 squares across and 8 deep. Arrow keys move the cursor, Enter picks a piece or a square, U undoes, H gives a hint, F turns the board, and the square bracket keys step through the moves."></canvas>
@@ -45,6 +45,7 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 #turn::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#999;vertical-align:-1px}
 #turn[data-side="1"]::before{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#turn[data-side="-1"]::before{background:#2b2d46;box-shadow:0 0 0 1px #fff6}
 #say{margin:2px 0 0;font-size:15px;color:var(--soft);height:2.7em;overflow:auto}.plain #say{height:auto;min-height:2.7em}#say.alert{color:var(--alert);font-weight:600}
+#viewB{float:right;width:48px;min-height:44px;padding:0;margin:0 -6px 0 8px}.compact #viewB{margin:-2px -8px 0 6px}
 #upd{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:8px}
 
 .pl{display:flex;align-items:center;gap:8px;height:42px;padding:0 6px 0 4px;border-radius:14px;background:var(--card)}
@@ -54,6 +55,8 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 .pl .clk{flex:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 10px;border-radius:10px;background:var(--tint)}
 .pl.on{box-shadow:0 0 0 3px var(--violet)}.pl.on .clk{background:var(--violet);color:#fff}.pl .clk.low{color:var(--alert)}.pl.on .clk.low{background:#c8102e;color:#fff}
 
+/* Roomy: a tall phone, with height to spare. */
+.roomy .pl{height:52px}.roomy .pl>img{width:42px;height:42px}.roomy .pl .who{font-size:18px}.roomy .pl .won{height:30px}.roomy .pl .won img{width:26px;height:26px}.roomy .pl .clk{font-size:24px}
 #bar{bottom:calc(10px + var(--sb));padding:8px;background:var(--card);border-radius:20px}
 #tools,#lessonbar,#lookbar,#endb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#lessonbar{grid-template-columns:repeat(3,minmax(0,1fr))}#endb{grid-template-columns:repeat(4,auto)}#endb button{font-size:15px}.wide #endb{grid-template-columns:repeat(2,minmax(0,1fr))}.wide #endb .full{grid-column:1/-1}
 #bar button{padding:0 4px}#lookbar{grid-template-columns:54px minmax(0,1fr) 54px}#lookbar button{min-height:54px;display:grid;place-items:center}.looking #end{display:none}#tools button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;font-size:13px;line-height:1.1}
@@ -87,7 +90,7 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <main id="side">
-<header id="top"><h1 id="turn">Kingdom Chess</h1>
+<header id="top"><button id="viewB" aria-label="Switch to the 2D board">2D</button><h1 id="turn">Kingdom Chess</h1>
 <p id="say" aria-live="polite">Setting up the board…</p>
 <a id="upd" class="go" href="#" target="_blank" rel="noopener" hidden></a></header>
 <div class="pl" id="plTop"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
@@ -131,20 +134,23 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 #promo,#ask{width:min(360px,calc(100vw - 24px))}#ask h2{font-size:26px}#promo form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}#promo button{min-height:60px;display:flex;align-items:center;gap:6px;justify-content:flex-start;padding:0 10px}#promo img{width:44px;height:44px;flex:none}
 </style>
 <dialog id="menu" aria-labelledby="mT"><h2 id="mT" tabindex="-1" autofocus><img class="day" src="src/logo.svg" width="796" height="256" alt="Kingdom Chess"><img class="dark" src="src/logo-dark.svg" width="796" height="256" alt="Kingdom Chess"></h2>
-<button id="resume">Keep playing</button>
+<section id="hello"><div><img data-pic="7" alt="The Unicorn"><img data-pic="8" alt="The Dragon"></div><h3>New here?</h3><p>It’s chess with two extra pieces, the Unicorn and the Dragon. Four quick lessons show you how they move.</p><button id="helloB" class="go">Show me how to play</button></section>
+<button id="resume" class="go">Keep playing</button>
 <button class="backB" id="menuX" aria-label="Back to the board"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
 <button id="logB"><span>Moves<small id="logN"></small></span><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-<h3>New game</h3>
+<h3 id="newT">New game</h3>
 <fieldset><legend>Play against</legend><div class="seg four foes">
 <label><input type="radio" name="foe" value="0"><span><img data-pic="-1" alt="">Easy</span></label><label><input type="radio" name="foe" value="1"><span><img data-pic="-2" alt="">Medium</span></label>
 <label><input type="radio" name="foe" value="2"><span><img data-pic="-4" alt="">Hard</span></label><label><input type="radio" name="foe" value="3"><span><img data-pic="-5" alt="">Master</span></label>
 <label class="full"><input type="radio" name="foe" value="4"><span><img data-pic="6" alt=""><img data-pic="-6" alt="">&nbsp; A friend on this device</span></label></div>
-<p class="small note" id="engineNote">Checking for the strong engine…</p></fieldset>
+<p class="small note" id="engineNote" hidden>Checking for the strong engine…</p></fieldset>
+<details id="more"><summary><span>More options<small id="moreN"></small></span><svg class="i" viewBox="0 0 24 24"><path d="M7 9l5 6 5-6"/></svg></summary>
 <fieldset id="sideF"><legend>You play</legend><div class="seg three">
 <label><input type="radio" name="side" value="w"><span>White</span></label><label><input type="radio" name="side" value="r"><span>Surprise me</span></label><label><input type="radio" name="side" value="b"><span>Black</span></label></div></fieldset>
 <fieldset><legend>Clock <small id="tcNote" style="font-weight:400;color:var(--soft)"></small></legend><div class="seg five" id="tcs"></div></fieldset>
 <fieldset><legend>Starting setup</legend><div class="seg">
 <label><input type="radio" name="setup" value="0"><span>Classic<small>The same every game</small></span></label><label><input type="radio" name="setup" value="1"><span>Shuffle<small>Mixed-up back row</small></span></label></div></fieldset>
+</details>
 <div id="dock"><button id="play" class="go">Play</button>
 <div class="two trio"><button id="learn">Learn</button><button id="rulesM">Rules</button><button id="setB">Settings</button></div></div></dialog>
 
@@ -166,7 +172,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <button id="logCopy" class="go" style="width:100%">Copy moves</button></dialog>
 
 <dialog id="ask" aria-labelledby="aT"><h2 id="aT">Resign this game?</h2><p id="aS"></p>
-<div class="two" id="askb"><button id="askNo" autofocus>Keep playing</button><button id="askYes" class="go">Resign</button><button id="askDraw" style="grid-column:1/-1">Agree a draw</button></div></dialog>
+<div class="two" id="askb"><button id="askNo" class="go" autofocus>Keep playing</button><button id="askYes">Resign</button><button id="askDraw" style="grid-column:1/-1">Agree a draw</button></div></dialog>
 
 <dialog id="rules" aria-labelledby="rT"><h2 id="rT" tabindex="-1" autofocus style="outline:0">How to play</h2>
 <button class="backB" id="rulesBack" aria-label="Back to the menu"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
@@ -201,13 +207,15 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 #menu #dock{bottom:0;margin:auto calc(-1*var(--pad)) 0;padding:12px var(--pad) calc(16px + var(--sb));border-radius:0}#menu fieldset:last-of-type{margin-bottom:16px}
 #menu{scroll-padding-bottom:150px}
 #logB{display:flex;align-items:center;gap:12px;text-align:left;margin-top:8px;padding:8px 14px;min-height:56px}#logB span{flex:1}#logB small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+#hello{text-align:center;margin:8px 0 2px;padding:12px 16px 18px;background:var(--tint);border-radius:20px}#hello img{width:84px;height:84px;margin:0 6px}#hello h3{margin:2px 0 4px;font-size:22px}#hello button{width:100%;min-height:54px;font-size:19px}
+#more{margin-top:14px}#more summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;border-radius:14px;background:var(--tint);font-weight:600;cursor:pointer;list-style:none}#more summary::-webkit-details-marker{display:none}#more summary span{flex:1}#more summary small{display:block;font-size:13px;font-weight:400;color:var(--soft)}#more[open] summary svg{transform:rotate(180deg)}
 #list{margin:0 0 14px;padding:0;list-style:none;display:block}#list li{display:grid;grid-template-columns:44px 1fr 1fr;align-items:center;color:var(--soft);font-weight:400}#list li:nth-child(odd){background:color-mix(in srgb,var(--tint) 45%,transparent);border-radius:10px}#list li>span{padding-left:10px}
 #list button{min-height:44px;padding:0 12px;border-radius:10px;background:none;text-align:left;font-weight:500}#list button[aria-current]{background:var(--violet);color:#fff}
 .backB{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(var(--pad) + var(--sl) - 6px);width:46px;padding:0;display:grid;place-items:center}.wide:not(.slim) .backB{left:auto;right:calc(300px + var(--sr))}
 :is(#log,#settings,#rules)>h2{min-height:46px;padding:6px 0 0 54px;font-size:28px}
 #menu #mast{justify-content:center;min-height:46px;margin:0 0 6px}#menu #mast img{display:none}#menu #mast h2{font-size:27px}#menu #mT img{width:min(230px,66%)}
-@media(max-height:400px){#menu #dock{position:static}}
-@media(max-height:480px){.wide #menu #dock{position:static}.wide:not(.slim) :is(#menu,#log,#settings,#rules){width:calc(330px + var(--sr))}.wide:not(.slim) .backB{right:calc(270px + var(--sr))}}
+@media(max-height:600px){#hello{margin-top:4px;padding:6px 14px 14px}#hello img{width:52px;height:52px}#hello h3{font-size:19px}#hello p{font-size:14px;line-height:1.25;margin-bottom:8px}#hello button{min-height:46px}}
+@media(max-height:480px){#hello :is(div,p){display:none}#hello h3{margin:0 0 6px}#menu #mT img{width:min(150px,50%)}#menu #dock{padding-top:8px;padding-bottom:calc(8px + var(--sb))}#dock .two{margin-top:6px}#menu #play{min-height:44px;font-size:18px}#menu{scroll-padding-bottom:120px}.wide:not(.slim) :is(#menu,#log,#settings,#rules){width:calc(330px + var(--sr))}.wide:not(.slim) .backB{right:calc(270px + var(--sr))}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script>
