@@ -80,6 +80,7 @@ jobs:
         with:
           name: desktop-${{ matrix.os }}
           if-no-files-found: error
+          retention-days: 1
           path: |
             dist/*.exe
             dist/*.dmg
@@ -127,6 +128,7 @@ jobs:
         with:
           name: android
           if-no-files-found: error
+          retention-days: 1
           path: dist/*.apk
 
   release:
