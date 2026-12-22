@@ -28,10 +28,10 @@
   "productName": "Kingdom Chess",
   "main": "apps/desktop/main.cjs",
   "author": "Varun Chopra",
-  "homepage": "https://github.com/VarunChopra261/fourfold-chess",
+  "homepage": "https://github.com/VarunChopra261/Kingdom-Chess",
   "repository": {
     "type": "git",
-    "url": "https://github.com/VarunChopra261/fourfold-chess.git"
+    "url": "https://github.com/VarunChopra261/Kingdom-Chess.git"
   },
   "build": {
     "appId": "com.varunchopra.fourfoldchess",
@@ -51,7 +51,7 @@
       {
         "provider": "github",
         "owner": "VarunChopra261",
-        "repo": "fourfold-chess",
+        "repo": "Kingdom-Chess",
         "releaseType": "release"
       }
     ],
