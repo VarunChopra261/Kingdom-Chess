@@ -6,8 +6,9 @@ export const THEMES = [
   { id: 'night', name: 'Night', light: '#d4d1f2', dark: '#8a83cf', rim: '#27235f', rock: '#38327e', sky: 'radial-gradient(circle at 50% 35%,#3d3696,#16133f 75%)' },
   { id: 'candy', name: 'Candy', light: '#fde8f1', dark: '#e991b9', rim: '#a3477b', rock: '#cf79a6', sky: 'linear-gradient(#b99af2,#f3c3e5 55%,#ffeaf4)' },
 ];
-// The two looks of the 3D board. classic is the game's first look.
-export const STYLES = [{ id: 'sculpted', name: 'New', note: 'Smooth and detailed' }, { id: 'classic', name: 'Classic', note: 'The first look' }];
+// The two looks of the 3D board, and the one look of the 2D board.
+export const STYLES = [{ id: 'sculpted', name: 'New', note: 'Smooth and detailed' }, { id: 'classic', name: 'Classic', note: 'Bold and playful' }];
+export const STYLE2D = { id: 'flat', name: 'Classic', note: 'Flat pieces, clear at a glance' };
 // Marks on the 2D board, the same in scene.js and flat.js: a colour and how solid it is.
 export const MARKS2D = { move: ['#000000', .24], risky: ['#ff7a00', .92], take: ['#000000', .26], pick: ['#ffff33', .5], last: ['#ffff33', .5], hint: ['#23b4e0', .7], check: ['#f0322a', .8], cursor: ['#1d1747', 1], pre: ['#e0479e', .6], predot: ['#e0479e', .9] };
 export const DOT = .165, RING = [.4, .49]; // sizes of the dot, and of the ring's inner and outer edge, in squares

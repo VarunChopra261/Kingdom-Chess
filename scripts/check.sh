@@ -11,6 +11,9 @@ npm test --silent || fail+=("npm test")
 for n in pawn rook knight bishop queen king unicorn dragon; do grep -q "\"$n\":" src/meshes.js && grep -q "\"classic/$n\":" src/meshes.js || fail+=("missing mesh: $n (run npm run models)"); done
 for m in models/*.sculta; do n=$(basename "$m" .sculta); grep -q "\"$n\":" src/meshes.js || fail+=("missing mesh: $n (run npm run models)"); done
 
+# every sound the game plays must be there
+for n in $(grep '^const FILES' src/sound.js | grep -o "\['[^]]*\]" | grep -o "[a-z0-9-]*" ); do [ -s "src/sounds/$n.mp3" ] || fail+=("missing sound: src/sounds/$n.mp3"); done
+
 # the three.js version in the import map must stay pinned
 # three.js and the font are bundled so the apps work offline
 grep -q '"three":"./vendor/three.module.min.js"' index.html || fail+=("index.html must load three.js from vendor/")

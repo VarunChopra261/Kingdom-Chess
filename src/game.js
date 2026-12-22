@@ -3,8 +3,8 @@ import { game as E, NAMES, HOW, P, N, B, R, Q, K, U, D, from, to, flag, promo, C
 import { choose } from './ai.js';
 import { makeScene } from './scene.js';
 import { makeFlat } from './flat.js';
-import { sound, setSound } from './sound.js';
-import { THEMES, STYLES, theme } from './themes.js';
+import { sound, setSound, loadSounds } from './sound.js';
+import { THEMES, STYLES, STYLE2D, theme } from './themes.js';
 import * as engine from './engine.js';
 
 const $ = id => document.getElementById(id), KEY = 'kingdom-chess-v1', { W, H, S } = E;
@@ -13,7 +13,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}
 const saved = store.get();
 // foe: 0 easy, 1 medium, 2 hard, 3 master (computer levels), 4 a friend on this device. tc: the time control.
 // side: 'w', 'b' or 'r' (surprise me). spin: turn the board for each player when two friends play.
-const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, coach: true, view: '3d', style: 'sculpted', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
+const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, volume: 100, sfx: {}, coach: true, view: '3d', style: 'sculpted', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
 if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 3 meant a friend
 opt.v = 2; opt.seen ??= !!saved.opt; // seen: has played or learned before, so the menu doesn't offer the lessons first
 
@@ -304,14 +304,14 @@ async function commit(m) {
   view.lift(null); view.show({ last }); if (lesson < 0) { drawPlayers(); drawClocks(); }
   const check = E.inCheck(g.b, g.turn);
   const live = castle ? `${SIDE[side]} castles.` : `${SIDE[side]} ${pieceName(p)} to ${E.name(to(m))}${taken ? `, capturing the ${pieceName(taken)}` : ''}${promo(m) ? `, becoming a ${NAMES[promo(m)]}` : ''}.`;
-  await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => sound(hit ? 'take' : 'move'));
+  await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m)) sound('promote'); });
   if (my !== epoch) return;
   $('live').textContent = live + (check ? ' Check!' : ''); busy = false;
   if (lesson >= 0) return afterLesson(taken);
   if (looking < 0) face();
   refresh();
   if (over) return finish();
-  if (check) sound('danger');
+  if (check) sound('check');
   if (!human()) computer(); else if (pre) firePremove(); else if (prePick >= 0) { prePick = -1; preTargets = []; refresh(); }
 }
 async function computer() {
@@ -416,20 +416,40 @@ function openLog() {
   $('logKey').hidden = $('logCopy').hidden = !past.length;
   $('log').showModal(); $('log').scrollTop = 0; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
+// The 2D board has one look, so there only Classic is offered. The 3D choice is kept for when the player goes back.
+function showStyles() {
+  const flat = view.only2d || opt.view === '2d', list = flat ? [STYLE2D] : STYLES;
+  $('styleT').textContent = `${flat ? '2D' : '3D'} pieces and board`;
+  $('styles').innerHTML = list.map(t => `<label${flat ? ' class="full"' : ''}><input type="radio" name="style" value="${t.id}"><span>${t.name}<small>${t.note}</small></span></label>`).join('');
+  choose1('style', flat ? STYLE2D.id : opt.style);
+}
+// Sound: one switch for everything (also at the top of the menu), the volume, and a switch for each kind of sound.
+const KINDS = ['piece', 'check', 'end'], SAMPLE = { piece: 'move', check: 'check', end: 'win' };
+function showSound() {
+  $('sfx').checked = opt.sound; $('sfxMore').hidden = !opt.sound; $('vol').value = opt.volume; $('volN').textContent = `${opt.volume}%`;
+  for (const k of KINDS) $('sfx-' + k).checked = opt.sfx[k] !== false;
+  $('muteB').setAttribute('aria-pressed', opt.sound); $('muteB').title = opt.sound ? 'Turn sound off' : 'Turn sound on';
+  setSound({ sound: opt.sound, volume: opt.volume, ...Object.fromEntries(KINDS.map(k => [k, opt.sfx[k] !== false])) });
+}
+$('muteB').onclick = () => { opt.sound = !opt.sound; showSound(); sound('move'); save(); };
+$('vol').oninput = () => { opt.volume = +$('vol').value; showSound(); };
+$('vol').onchange = () => { sound('move'); save(); };
 function openSettings() {
   document.querySelector('[name=view][value="3d"]').disabled = !!view.only2d;
-  choose1('view', view.only2d ? '2d' : opt.view); choose1('style', opt.style); choose1('theme', opt.theme); $('styleF').hidden = !!view.only2d; $('sfx').checked = opt.sound; $('coach').checked = opt.coach; $('spin').checked = opt.spin;
+  choose1('view', view.only2d ? '2d' : opt.view); showStyles(); choose1('theme', opt.theme); showSound(); $('coach').checked = opt.coach; $('spin').checked = opt.spin;
   $('record').innerHTML = LEVEL.map((n, i) => `<tr><th scope="row">${n}</th>${(stats[i] || [0, 0, 0]).map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
   settings.showModal(); settings.scrollTop = 0;
 }
 $('tcs').innerHTML = TCS.map(t => `<label><input type="radio" name="tc" value="${t.id}"><span>${t.base ? (t.inc ? `${t.base} | ${t.inc}` : `${t.base} min`) : 'None'}</span></label>`).join('');
-$('styles').innerHTML = STYLES.map(t => `<label><input type="radio" name="style" value="${t.id}"><span>${t.name}<small>${t.note}</small></span></label>`).join('');
 $('themes').innerHTML = THEMES.map(t => `<label><input type="radio" name="theme" value="${t.id}"><span><i style="background:conic-gradient(${t.dark} 25%,${t.light} 0 50%,${t.dark} 0 75%,${t.light} 0)"></i>${t.name}</span></label>`).join('');
 menu.addEventListener('change', menuNotes);
 settings.addEventListener('change', e => { // settings apply at once
-  if (e.target.name === 'style') choose1('view', '3d'); // so the look just picked can be seen
-  opt.sound = $('sfx').checked; opt.coach = $('coach').checked; opt.spin = $('spin').checked; if (!view.only2d) opt.view = chosen('view'); opt.style = chosen('style'); opt.theme = chosen('theme');
-  setSound(opt.sound); look(); face(); if (picked >= 0) select(picked); else refresh(); save();
+  if (e.target === $('vol')) return;
+  opt.sound = $('sfx').checked; for (const k of KINDS) opt.sfx[k] = $('sfx-' + k).checked;
+  opt.coach = $('coach').checked; opt.spin = $('spin').checked; if (!view.only2d) opt.view = chosen('view'); if (e.target.name === 'style' && e.target.value !== STYLE2D.id) opt.style = e.target.value; opt.theme = chosen('theme');
+  if (e.target.name === 'view') showStyles();
+  showSound(); if (e.target.checked && e.target.id.startsWith('sfx')) sound(SAMPLE[e.target.id.slice(4)] || 'move');
+  look(); face(); if (picked >= 0) select(picked); else refresh(); save();
 });
 $('menuB').onclick = $('endMenu').onclick = openMenu; $('setB').onclick = openSettings; $('setX').onclick = $('setBack').onclick = () => settings.close();
 // The dialog that asks before something can't be taken back. yes: what its button does.
@@ -584,7 +604,7 @@ async function updates() {
 updates();
 
 // ---------- boot: pick up where this player left off ----------
-setSound(opt.sound); look();
+showSound(); loadSounds(); look();
 if (saved.game?.b?.length === S) {
   g = { ...saved.game, b: Int8Array.from(saved.game.b) }; me = solo() && saved.me === -1 ? -1 : 1; swapped = !!saved.swapped; counted = !!saved.counted;
   const back = g.start && g.uci ? retrace(g) : null; if (back) ({ past, last } = back); else begin(g);

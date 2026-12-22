@@ -123,7 +123,8 @@ fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 0 6px;font-weight:6
 #resume{width:100%;margin-top:8px}
 .sw span{grid-auto-flow:column;justify-content:start;align-items:center;gap:8px}.sw i{width:26px;height:26px;border-radius:7px;box-shadow:inset 0 0 0 1px #0003}
 .chk{display:flex;gap:12px;align-items:center;min-height:48px;font-size:16px;font-weight:500;cursor:pointer}.chk span{flex:1}.chk small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
-.chk input{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:14px;margin:0;background:#8d87b5;flex:none;position:relative;cursor:pointer;transition:background .15s}.chk input::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.chk input:checked{background:var(--violet)}.chk input:checked::before{transform:translateX(20px)}
+.chk [type=checkbox]{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:14px;margin:0;background:#8d87b5;flex:none;position:relative;cursor:pointer;transition:background .15s}.chk [type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}.chk [type=checkbox]:checked{background:var(--violet)}.chk [type=checkbox]:checked::before{transform:translateX(20px)}
+.vol span{flex:none}.vol [type=range]{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--violet)}.vol output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}#muteB[aria-pressed=true] .off,#muteB[aria-pressed=false] .on{display:none}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 4px;font-weight:500}th:first-child{text-align:left}thead th{font-size:13px;font-weight:400;color:var(--soft)}tbody tr{border-top:1px solid var(--tint2)}
 ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--soft)}li b{font-weight:600;color:var(--ink)}
 #guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -137,6 +138,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <section id="hello"><div><img data-pic="7" alt="The Unicorn"><img data-pic="8" alt="The Dragon"></div><h3>New here?</h3><p>It’s chess with two extra pieces, the Unicorn and the Dragon. Four quick lessons show you how they move.</p><button id="helloB" class="go">Show me how to play</button></section>
 <button id="resume" class="go">Keep playing</button>
 <button class="backB" id="menuX" aria-label="Back to the board"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+<button class="backB" id="muteB" aria-label="Sound" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <button id="logB"><span>Moves<small id="logN"></small></span><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <h3 id="newT">New game</h3>
 <fieldset><legend>Play against</legend><div class="seg four foes">
@@ -157,11 +159,16 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <dialog id="settings" aria-labelledby="sT"><h2 id="sT" tabindex="-1" autofocus style="outline:0">Settings</h2>
 <button class="backB" id="setBack" aria-label="Back to the menu"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
 <fieldset><legend>Board</legend><div class="seg"><label><input type="radio" name="view" value="3d"><span>3D<small>Tilted, with shadows</small></span></label><label><input type="radio" name="view" value="2d"><span>2D<small>Flat, and easy to read</small></span></label></div></fieldset>
-<fieldset id="styleF"><legend>3D pieces and board</legend><div class="seg" id="styles"></div></fieldset>
+<fieldset><legend id="styleT">3D pieces and board</legend><div class="seg" id="styles"></div></fieldset>
 <fieldset><legend>Theme</legend><div class="seg sw" id="themes"></div></fieldset>
-<div style="margin-top:12px"><label class="chk"><span>Sound</span><input type="checkbox" id="sfx"></label>
+<fieldset><legend>Sound</legend><label class="chk"><span>All sounds<small>Turns every sound on or off</small></span><input type="checkbox" id="sfx"></label>
+<div id="sfxMore"><label class="chk vol"><span>Volume</span><input type="range" id="vol" min="5" max="100" step="5"><output id="volN" for="vol"></output></label>
+<label class="chk"><span>Pieces<small>Moves, captures, castling and promotion</small></span><input type="checkbox" id="sfx-piece"></label>
+<label class="chk"><span>Check<small>A warning when a king is attacked</small></span><input type="checkbox" id="sfx-check"></label>
+<label class="chk"><span>End of the game<small>A win, a draw or a loss</small></span><input type="checkbox" id="sfx-end"></label></div></fieldset>
+<fieldset><legend>Help while you play</legend>
 <label class="chk"><span>Show risky squares<small>Marks in orange where your piece could be captured</small></span><input type="checkbox" id="coach"></label>
-<label class="chk"><span>Turn the board for each player<small>When you play a friend on this device</small></span><input type="checkbox" id="spin"></label></div>
+<label class="chk"><span>Turn the board for each player<small>When you play a friend on this device</small></span><input type="checkbox" id="spin"></label></fieldset>
 <h3>Your record</h3>
 <table><thead><tr><th scope="col"><span class="sr">Level</span></th><th scope="col">Won</th><th scope="col">Drawn</th><th scope="col">Lost</th></tr></thead><tbody id="record"></tbody></table>
 <button id="setX" class="go" style="width:100%;margin-top:16px">Done</button></dialog>
@@ -213,6 +220,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 #list{margin:0 0 14px;padding:0;list-style:none;display:block}#list li{display:grid;grid-template-columns:44px 1fr 1fr;align-items:center;color:var(--soft);font-weight:400}#list li:nth-child(odd){background:color-mix(in srgb,var(--tint) 45%,transparent);border-radius:10px}#list li>span{padding-left:10px}
 #list button{min-height:44px;padding:0 12px;border-radius:10px;background:none;text-align:left;font-weight:500}#list button[aria-current]{background:var(--violet);color:#fff}
 .backB{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(var(--pad) + var(--sl) - 6px);width:46px;padding:0;display:grid;place-items:center}.wide:not(.slim) .backB{left:auto;right:calc(300px + var(--sr))}
+#menu #muteB{left:auto;right:calc(var(--pad) + var(--sr) - 6px)}
 :is(#log,#settings,#rules)>h2{min-height:46px;padding:6px 0 0 54px;font-size:28px}
 #menu #mast{justify-content:center;min-height:46px;margin:0 0 6px}#menu #mast img{display:none}#menu #mast h2{font-size:27px}#menu #mT img{width:min(230px,66%)}
 @media(max-height:600px){#hello{margin-top:4px;padding:6px 14px 14px}#hello img{width:52px;height:52px}#hello h3{font-size:19px}#hello p{font-size:14px;line-height:1.25;margin-bottom:8px}#hello button{min-height:46px}}
