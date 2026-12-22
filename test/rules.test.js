@@ -105,3 +105,19 @@ test('premove targets include every move that could become legal', () => {
     }
   }
 });
+
+test('moves are written the way chess players write them', () => {
+  const write = (fen, uci) => { const g = E.fromFEN(fen); return E.san(g, E.fromUci(g, uci)); };
+  assert.equal(write('4k5/10/10/10/10/10/10/R4K3R w KQ - 0 1', 'f1i1'), 'O-O');
+  assert.equal(write('4k5/10/10/10/10/10/10/R4K3R w KQ - 0 1', 'f1c1'), 'O-O-O');
+  assert.equal(write('8k1/10/10/10/10/3p6/10/2U6K w - - 0 1', 'c1d3'), 'Uxd3+');
+  assert.equal(write('k9/pp8/10/10/10/10/10/4D4K w - - 0 1', 'e1e8'), 'De8#');
+  assert.equal(write('10/2P1k5/10/10/10/10/10/K9 w - - 0 1', 'c7c8a'), 'c8=U+');
+  assert.equal(write('10/2P1k5/10/10/10/10/10/K9 w - - 0 1', 'c7c8r'), 'c8=R');
+  assert.equal(write('9k/10/10/3pP5/10/10/10/K9 w - d6 0 1', 'e5d6'), 'exd6');
+  assert.equal(write('9k/10/10/10/10/10/10/K1N3N3 w - - 0 1', 'c1e2'), 'Nce2');
+  assert.equal(write('9k/10/2N7/10/2N7/10/10/K9 w - - 0 1', 'c4e5'), 'N4e5');
+  assert.equal(write('9k/10/2N3N3/10/2N7/10/10/K9 w - - 0 1', 'c6e5'), 'Nc6e5');
+  const g = E.fromFEN('9k/10/10/10/10/10/10/K1U7 w - - 0 1');
+  assert.equal(E.san(g, E.fromUci(g, 'c1d3'), ' PNBRQKAC'), 'Ad3');
+});

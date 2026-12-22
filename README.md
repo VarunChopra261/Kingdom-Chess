@@ -49,13 +49,17 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 ## Features
 
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
-- A 3D board, or a flat 2D board like most chess sites, switched in the menu
+- A 3D board, or a flat 2D board like most chess sites, switched in Settings
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
+- Play as White, Black or a surprise, and turn the board whenever you like
+- A move list you can step back through, with the pieces each side has captured and who is ahead
+- Your wins, draws and losses against each level
+- Resign, or agree a draw with a friend, and copy the moves in the format other chess programs read
 - Computer opponent at four levels, or two players on one device. Hard and Master are played by [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine: Hard plays at about 1900 Elo and Master at full strength
 - Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
 - Premoves: while the computer is thinking, pick your next move and it plays the moment the computer moves, if it's still legal. Tap anywhere else or press Escape to cancel it
-- Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint
+- Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint, F to turn the board, [ and ] to step through the moves
 - Your game is saved, so you can close it and come back
 
 ## Run it

@@ -190,10 +190,24 @@ export function engine(W = 10, H = 8, extra = true) {
   const uci = m => name(from(m)) + name(to(m)) + (promo(m) ? LETTER[promo(m)] : '');
   const fromUci = (g, text) => legal(g, g.turn).find(m => uci(m) === text);
 
+  // A move as chess players write it, such as Ue5, Dxh7+ or O-O. `m` must be legal in `g`.
+  // letters: one per piece number. The default is the game's own; ' PNBRQKAC' suits other chess programs.
+  function san(g, m, letters = ' PNBRQKUD') {
+    const f = from(m), t = to(m), p = Math.abs(g.b[f]), n = play(g, m);
+    const end = inCheck(n.b, n.turn) ? (legal(n, n.turn).length ? '+' : '#') : '';
+    if (flag(m) === CASTLE) return (X(t) > X(f) ? 'O-O' : 'O-O-O') + end;
+    const take = n.taken ? 'x' : '';
+    if (p === P) return (take ? String.fromCharCode(97 + X(f)) + 'x' : '') + name(t) + (promo(m) ? '=' + letters[promo(m)] : '') + end;
+    // When another piece of the same kind could go there too, say which one moved: by file, else by rank, else both.
+    const twins = legal(g, g.turn).filter(o => to(o) === t && from(o) !== f && g.b[from(o)] === g.b[f]).map(from);
+    const which = !twins.length ? '' : twins.every(s => X(s) !== X(f)) ? name(f)[0] : twins.every(s => Y(s) !== Y(f)) ? name(f).slice(1) : name(f);
+    return letters[p] + which + take + name(t) + end;
+  }
+
   const perft = (st, side, d) => d === 0 ? 1 : legal(st, side).reduce((n, m) => n + perft(make(st, m, side), -side, d - 1), 0);
   const name = s => String.fromCharCode(97 + X(s)) + (Y(s) + 1);
 
-  return { W, H, S, X, Y, at, reach, toFEN, uci, fromUci, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
+  return { W, H, S, X, Y, at, reach, toFEN, uci, fromUci, san, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
 }
 
 // The game itself
