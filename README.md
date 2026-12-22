@@ -49,7 +49,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 ## Features
 
 - Tap a piece to see its name, how it moves and every square it can reach, with risky squares in orange
-- A 3D board, or a flat 2D board like most chess sites: tap **2D** or **3D** next to the message to switch
+- A 3D board, or a flat 2D board like most chess sites, switched in Settings
 - Five colour themes: Meadow, Wood, Ocean, Night and Candy
 - One-minute tutorial, hints and undo
 - Play as White, Black or a surprise, and turn the board whenever you like
