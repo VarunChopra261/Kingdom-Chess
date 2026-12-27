@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kingdom Chess</title>
 <link rel="icon" type="image/svg+xml" href="src/icon.svg">
-<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at four levels, as White or Black, or a friend on one device, with a tutorial, hints, undo, a move list and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
+<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at 15 levels, from 250 Elo to full strength, as White or Black, or a friend on one device, with a tutorial, hints, undo, a move list and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
 <style>
 @font-face{font-family:Fredoka;font-weight:400;font-display:swap;src:url(vendor/fonts/fredoka-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(vendor/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
@@ -114,7 +114,16 @@ fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 0 6px;font-weight:6
 .seg span{display:grid;align-content:center;height:100%;padding:8px 12px;min-height:46px;border-radius:14px;background:var(--tint);font-weight:600;line-height:1.2}.seg small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
 .three span,.four span,.five span{text-align:center;justify-items:center;padding:8px 2px}
 .seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#ece6ff}.seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
-.seg input:disabled+span{opacity:.45}.foes img{max-width:100%;width:58px;height:58px;margin:-2px 0 2px;object-fit:contain}.foes .full span{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 12px}.foes .full img{width:38px;height:38px;margin:0 -6px 0 0}
+.seg input:disabled+span{opacity:.45}.foes span{grid-template-columns:auto 1fr;column-gap:8px;align-items:center;padding:6px 10px}.foes img{width:40px;height:40px;object-fit:contain;grid-row:span 2}.foes span:not(:has(small)) img{grid-row:auto}
+/* The rating: a big number between two step buttons, and a slider with a stop for each level. */
+#level{background:var(--tint);border-radius:18px;padding:12px 14px 10px;margin-top:10px}#level legend{float:left;width:100%;text-align:center;padding:0;color:var(--soft)}#eloTop{clear:both;display:flex;align-items:center;justify-content:center;gap:10px}
+#eloTop img{width:56px;height:56px;object-fit:contain}#eloTop div{width:118px;flex:0 1 auto}#eloN{display:block;font-size:36px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}#eloT{display:block;font-size:15px;color:var(--soft)}
+#eloTop button{width:48px;min-height:48px;padding:0;font-size:26px;line-height:1;background:var(--card);flex:none}#eloLo{margin-right:auto}#eloHi{margin-left:auto}
+#elo{display:block;appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:2px 0 -6px;background:none;cursor:pointer;touch-action:pan-y}
+#elo::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--violet) calc(var(--at,0)*100%),var(--tint2) 0)}#elo::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:var(--violet);border:4px solid #fff;box-shadow:0 2px 6px #0d073d66}
+#elo::-moz-range-track{height:10px;border-radius:5px;background:var(--tint2)}#elo::-moz-range-progress{height:10px;border-radius:5px;background:var(--violet)}#elo::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--violet);border:4px solid #fff}
+#elo:focus-visible{outline-offset:-6px;border-radius:14px}#eloEnds{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+@media(max-width:300px){#eloP{display:none}#eloTop{gap:4px;text-align:center}#eloN{font-size:28px}#eloT{font-size:13px}#level{padding:10px 8px}.foes img{display:none}}
 .seg .full{grid-column:1/-1}.note{margin:8px 0 0!important}
 #mT{margin:0 0 2px;outline:0}#mT img{display:block;width:min(250px,76%);height:auto;margin:auto;filter:none!important}#mT .dark,[data-theme=night] #mT .day{display:none}[data-theme=night] #mT .dark{display:block}
 #dock{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:10px 20px 18px;background:var(--card);border-radius:0 0 26px 26px;box-shadow:0 -10px 14px -12px #0d073d59}
@@ -141,11 +150,12 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <button class="backB" id="muteB" aria-label="Sound" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
 <button id="logB"><span>Moves<small id="logN"></small></span><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <h3 id="newT">New game</h3>
-<fieldset><legend>Play against</legend><div class="seg four foes">
-<label><input type="radio" name="foe" value="0"><span><img data-pic="-1" alt="">Easy</span></label><label><input type="radio" name="foe" value="1"><span><img data-pic="-2" alt="">Medium</span></label>
-<label><input type="radio" name="foe" value="2"><span><img data-pic="-4" alt="">Hard</span></label><label><input type="radio" name="foe" value="3"><span><img data-pic="-5" alt="">Master</span></label>
-<label class="full"><input type="radio" name="foe" value="4"><span><img data-pic="6" alt=""><img data-pic="-6" alt="">&nbsp; A friend on this device</span></label></div>
-<p class="small note" id="engineNote" hidden>Checking for the strong engine…</p></fieldset>
+<fieldset><legend>Play against</legend><div class="seg foes">
+<label><input type="radio" name="foe" value="1"><span><img data-pic="-5" alt="">The computer</span></label><label><input type="radio" name="foe" value="0"><span><img data-pic="6" alt="">A friend<small>On this device</small></span></label></div></fieldset>
+<fieldset id="level"><legend id="eloL">Computer’s rating (Elo)</legend>
+<div id="eloTop"><button type="button" id="eloLo" aria-label="Easier">−</button><img id="eloP" alt=""><div aria-hidden="true"><b id="eloN"></b><small id="eloT"></small></div><button type="button" id="eloHi" aria-label="Harder">+</button></div>
+<input type="range" id="elo" min="0" max="14" step="1" aria-labelledby="eloL"><div id="eloEnds" aria-hidden="true"><span>250</span><span id="eloEnd">Max</span></div>
+<p class="small note" id="engineNote" hidden></p></fieldset>
 <details id="more"><summary><span>More options<small id="moreN"></small></span><svg class="i" viewBox="0 0 24 24"><path d="M7 9l5 6 5-6"/></svg></summary>
 <fieldset id="sideF"><legend>You play</legend><div class="seg three">
 <label><input type="radio" name="side" value="w"><span>White</span></label><label><input type="radio" name="side" value="r"><span>Surprise me</span></label><label><input type="radio" name="side" value="b"><span>Black</span></label></div></fieldset>
@@ -170,7 +180,8 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <label class="chk"><span>Show risky squares<small>Marks in orange where your piece could be captured</small></span><input type="checkbox" id="coach"></label>
 <label class="chk"><span>Turn the board for each player<small>When you play a friend on this device</small></span><input type="checkbox" id="spin"></label></fieldset>
 <h3>Your record</h3>
-<table><thead><tr><th scope="col"><span class="sr">Level</span></th><th scope="col">Won</th><th scope="col">Drawn</th><th scope="col">Lost</th></tr></thead><tbody id="record"></tbody></table>
+<p id="record0" class="small">Finish a game against the computer and it shows here.</p>
+<table id="recordT"><thead><tr><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Drawn</th><th scope="col">Lost</th></tr></thead><tbody id="record"></tbody></table>
 <button id="setX" class="go" style="width:100%;margin-top:16px">Done</button></dialog>
 
 <dialog id="log" aria-labelledby="lT"><h2 id="lT" tabindex="-1" autofocus style="outline:0">Moves</h2>

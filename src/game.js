@@ -6,20 +6,19 @@ import { makeFlat } from './flat.js';
 import { sound, setSound, loadSounds } from './sound.js';
 import { THEMES, STYLES, STYLE2D, theme } from './themes.js';
 import * as engine from './engine.js';
+import { LEVELS, FRIEND, MAX, TOP_BUILT_IN, level, label, upgrade } from './levels.js';
 
 const $ = id => document.getElementById(id), KEY = 'kingdom-chess-v1', { W, H, S } = E;
 const SIDE = { 1: 'White', '-1': 'Black' };
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } } };
-const saved = store.get();
-// foe: 0 easy, 1 medium, 2 hard, 3 master (computer levels), 4 a friend on this device. tc: the time control.
+const saved = upgrade(store.get());
+// foe: the computer's rating (a level in levels.js), or FRIEND for a friend on this device. tc: the time control.
 // side: 'w', 'b' or 'r' (surprise me). spin: turn the board for each player when two friends play.
-const FRIEND = 4, opt = { foe: 0, shuffle: false, sound: true, volume: 100, sfx: {}, coach: true, view: '3d', style: 'sculpted', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
-if (!saved.opt?.v && opt.foe === 3) opt.foe = FRIEND; // before Master existed, 3 meant a friend
-opt.v = 2; opt.seen ??= !!saved.opt; // seen: has played or learned before, so the menu doesn't offer the lessons first
+const opt = { foe: 600, level: 600, shuffle: false, sound: true, volume: 100, sfx: {}, coach: true, view: '3d', style: 'sculpted', theme: 'meadow', tc: 'none', side: 'w', spin: false, ...saved.opt };
+opt.v = 3; opt.seen ??= !!saved.opt; // seen: has played or learned before, so the menu doesn't offer the lessons first
 
-const LEVEL = ['Easy', 'Medium', 'Hard', 'Master'], FACE = [P, N, R, Q]; // each computer level, and the piece that stands for it
 let recent = saved.recent || null; // the last finished game, for the Moves page: { game, over, clock, me, foe, on: when it ended }
-const stats = saved.stats || {}; // finished games against each level: { level: [won, drawn, lost] }
+const stats = saved.stats || {}; // finished games against each level: { rating: [won, drawn, lost] }
 
 // Phones whose graphics chip can't run WebGL 2 get a plain 2D board instead.
 const view = (() => { try { return makeScene($('board')); } catch (e) { console.warn(e); return makeFlat($('board')); } })();
@@ -51,28 +50,24 @@ let worker = null, job = 0; const jobs = new Map();
 try {
   worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = e => { jobs.get(e.data.id)?.ok(e.data.move); jobs.delete(e.data.id); };
-  worker.onerror = () => { worker = null; for (const j of jobs.values()) j.ok(choose(j.game, j.level)); jobs.clear(); };
+  worker.onerror = () => { worker = null; for (const j of jobs.values()) j.ok(choose(j.game, j.opt)); jobs.clear(); };
 } catch { worker = null; }
-const think = (game, level, ms = 0) => new Promise(ok => {
-  if (!worker) return setTimeout(() => ok(choose(game, level)), 30);
-  const id = ++job; jobs.set(id, { ok, game, level }); worker.postMessage({ id, game: plain(game), level, ms });
+const think = (game, opt) => new Promise(ok => {
+  if (!worker) return setTimeout(() => ok(choose(game, opt)), 30);
+  const id = ++job; jobs.set(id, { ok, game, opt }); worker.postMessage({ id, game: plain(game), opt });
 });
-// Hard and Master use Fairy-Stockfish where it can run; elsewhere the built-in engine plays its best.
-let strong = false;
-engine.start().then(ok => { strong = ok; engineNote(); });
-function engineNote() {
-  $('engineNote').textContent = strong ? 'Hard and Master are played by Fairy-Stockfish, one of the strongest chess engines.'
-    : 'Here, Hard and Master use the built-in engine. The desktop and Android apps use Fairy-Stockfish, which is far stronger.';
-}
-async function bestMove(level, ms) {
-  if (level >= 2 && strong) {
+// From 1600 up, Fairy-Stockfish plays where it can run; elsewhere the built-in engine plays its best.
+let strong = null; // null while Fairy-Stockfish is still starting
+engine.start().then(ok => { strong = ok; showLevel(); });
+async function bestMove(id, ms) {
+  const l = level(id);
+  if (l.elo !== undefined && strong) {
     try {
-      const cap = level === 3 ? 2000 : 900; // Fairy-Stockfish searches about 16 moves deep in 2 seconds
-      const t = await engine.best(g.start, g.uci, { strength: level === 3 ? 'master' : 'hard', ms: clock ? Math.min(cap, timeLeft(g.turn) / 40 + clock.inc * .8) : cap });
+      const t = await engine.best(g.start, g.uci, { elo: l.elo, ms: clock ? Math.min(l.ms, timeLeft(g.turn) / 40 + clock.inc * .8) : l.ms }); // it searches about 16 moves deep in 2 seconds
       const m = E.fromUci(g, t); if (m != null) return m;
     } catch { /* fall back to the built-in engine */ }
   }
-  return think(g, Math.min(level, 2), ms || (level === 3 ? 3000 : 0));
+  return think(g, ms ? { ...l.ai, ms } : l.ai);
 }
 
 // ---------- chess clocks ----------
@@ -171,7 +166,7 @@ function live() { looking = -1; clear(); view.setBoard(g.b); refresh(); }
 const now = () => looking >= 0 ? looking : past.length;
 // The game in the format chess programs read. They call this board Capablanca chess, the Unicorn A and the Dragon C.
 function pgn({ g, past, over, me, foe, on } = listed()) {
-  const d = on ? new Date(on) : new Date(), names = foe !== FRIEND ? { [me]: 'You', [-me]: `Computer (${LEVEL[foe]})` } : { 1: 'White', '-1': 'Black' };
+  const d = on ? new Date(on) : new Date(), names = foe !== FRIEND ? { [me]: 'You', [-me]: `Computer (${label(foe)})` } : { 1: 'White', '-1': 'Black' };
   const end = !over ? '*' : !over.winner ? '1/2-1/2' : over.winner > 0 ? '1-0' : '0-1', start = past[0]?.g || g, first = start.turn < 0 ? 1 : 0;
   const tags = { Event: 'Kingdom Chess', Site: '?', Date: [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('.'), Round: '-', White: names[1], Black: names[-1], Result: end, Variant: 'Capablanca', SetUp: '1', FEN: E.toFEN(start) };
   const moves = past.map((e, i) => { const n = i + first, m = E.fromUci(e.g, g.uci[i]); return (n % 2 ? (i ? '' : `${(n >> 1) + 1}... `) : `${(n >> 1) + 1}. `) + E.san(e.g, m, ' PNBRQKAC'); });
@@ -201,8 +196,8 @@ function drawPlayers() {
   const b = boardAt(n).b; let lead = 0; for (const p of b) lead += Math.sign(p) * POINTS[Math.abs(p)];
   for (const [el, side] of [[$('plTop'), upside ? 1 : -1], [$('plBot'), upside ? -1 : 1]]) {
     const you = side === me;
-    el.firstElementChild.src = view.iconURL(side * (solo() && !you ? FACE[opt.foe] : K));
-    el.querySelector('.who').textContent = !solo() ? SIDE[side] : you ? 'You' : LEVEL[opt.foe] + ' computer';
+    el.firstElementChild.src = view.iconURL(side * (solo() && !you ? level(opt.foe).face : K));
+    el.querySelector('.who').textContent = !solo() ? SIDE[side] : you ? 'You' : `Computer ${label(opt.foe)}`;
     const won = past.slice(0, n).map(e => e.taken).filter(t => t * side < 0).sort((x, y) => POINTS[Math.abs(x)] - POINTS[Math.abs(y)] || Math.abs(x) - Math.abs(y));
     const box = el.querySelector('.won'); box.replaceChildren(...won.map((t, i) => { const im = new Image(); im.src = view.iconURL(t); im.alt = pieceName(t); if (i && won[i - 1] !== t) im.className = 'gap'; return im; }));
     box.classList.toggle('many', won.length > 10);
@@ -317,7 +312,7 @@ async function commit(m) {
 async function computer() {
   const my = epoch; busy = true; refresh();
   // With a clock, the built-in engine spends a share of its remaining time.
-  const ms = clock ? Math.max(150, Math.min(timeLeft(g.turn) / 30 + clock.inc * .7, [400, 900, 1600, 3000][opt.foe])) : 0;
+  const ms = clock ? Math.max(150, Math.min(timeLeft(g.turn) / 30 + clock.inc * .7, level(opt.foe).ai.ms)) : 0;
   const [m] = await Promise.all([bestMove(opt.foe, ms), new Promise(r => setTimeout(r, clock ? 100 : 450))]);
   if (my === epoch && !over && m != null) commit(m);
 }
@@ -346,7 +341,7 @@ function endText() {
   $('endT').textContent = !w ? 'It’s a draw' : over.why === 'mate' ? (won ? `Checkmate! ${who}` : `Checkmate. ${who}`) : over.why === 'time' ? `${who} on time` : who;
   $('endS').textContent = WHY[over.why](w);
   $('back').hidden = !!clock; $('again').classList.toggle('full', !!clock);
-  const r = stats[opt.foe]; $('endR').textContent = vs && r ? `Against ${LEVEL[opt.foe]}: ${r[0]} won, ${r[1]} drawn, ${r[2]} lost` : '';
+  const r = stats[opt.foe]; $('endR').textContent = vs && r ? `Against level ${label(opt.foe)}: ${r[0]} won, ${r[1]} drawn, ${r[2]} lost` : '';
 }
 function finish() {
   const w = over.winner, vs = solo(), won = vs ? w === me : !!w;
@@ -364,6 +359,7 @@ function giveUp(winner, why) {
 
 // ---------- menus ----------
 function start() {
+  if (strong === false && opt.foe > TOP_BUILT_IN) opt.foe = TOP_BUILT_IN; // Play again, after a save from a stronger setup
   epoch++; engine.stop(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; pre = null; prePick = -1; preTargets = []; clear();
   me = !solo() || opt.side === 'w' ? 1 : opt.side === 'b' ? -1 : Math.random() < .5 ? 1 : -1; swapped = false; counted = false;
   g = begin(E.newGame({ shuffle: opt.shuffle })); newClock(); face(); view.setBoard(g.b); showEnd(false); save(); refresh(); layout();
@@ -378,22 +374,32 @@ async function help() {
   if (busy || over || clock || lesson >= 0 || !human()) return;
   if (looking >= 0) live();
   const my = epoch; busy = true; clear(); refresh('Looking for a good move…');
-  const m = await bestMove(3, 1500); if (my !== epoch) return;
+  const m = await bestMove(MAX, 1500); if (my !== epoch) return;
   busy = false; if (m == null) return refresh(); hint = [from(m), to(m)]; refresh(`Try your ${pieceName(g.b[from(m)]).toLowerCase()}: move it to the other blue square.`);
 }
 const choose1 = (name, v) => { for (const r of document.querySelectorAll(`[name=${name}]`)) r.checked = r.value === String(v); };
 const chosen = name => document.querySelector(`[name=${name}]:checked`)?.value;
 const menu = $('menu'), settings = $('settings');
+// The rating slider: one stop for each level. Without Fairy-Stockfish it ends at what the built-in engine can reach.
+const levels = () => strong === false ? LEVELS.filter(l => l.id <= TOP_BUILT_IN) : LEVELS;
+const setLevel = id => { const i = levels().findIndex(l => l.id === id); $('elo').max = levels().length - 1; $('elo').value = i < 0 ? levels().length - 1 : i; showLevel(); };
+function showLevel() {
+  $('elo').max = levels().length - 1; const i = +$('elo').value, l = levels()[i]; // a lower max also pulls the slider back
+  $('eloN').textContent = label(l.id); $('eloT').textContent = l.name; $('eloP').src = view.iconURL(-l.face);
+  $('elo').setAttribute('aria-valuetext', `${label(l.id)}, ${l.name}`); $('elo').style.setProperty('--at', i / (levels().length - 1));
+  $('eloLo').disabled = !i; $('eloHi').disabled = i === levels().length - 1; $('eloEnd').textContent = label(levels().at(-1).id);
+  $('engineNote').hidden = strong !== false; $('engineNote').textContent = `Here the computer goes up to ${TOP_BUILT_IN}. The desktop and Android apps have a stronger engine that goes higher.`;
+}
 function menuNotes() {
   $('sideF').hidden = +chosen('foe') === FRIEND;
   const t = TCS.find(x => x.id === chosen('tc')); $('tcNote').textContent = t?.base ? `${t.group}: ${t.base} min each${t.inc ? `, plus ${t.inc} sec a move` : ''}` : '';
-  $('engineNote').hidden = ![2, 3].includes(+chosen('foe'));
+  $('level').hidden = +chosen('foe') === FRIEND;
   $('moreN').textContent = [+chosen('foe') === FRIEND ? '' : { w: 'You play White', b: 'You play Black', r: 'White or Black by surprise' }[chosen('side')], t?.base ? `${t.base} min clock` : 'no clock', +chosen('setup') ? 'shuffled setup' : 'classic setup'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
 }
 // A game that would be lost: moves have been played and it isn't over.
 const inPlay = () => { const x = lesson < 0 ? { past, over } : stash; return x.past.length > 0 && !x.over; };
 function openMenu() {
-  choose1('foe', opt.foe); choose1('setup', +opt.shuffle); choose1('tc', opt.tc); choose1('side', opt.side); menuNotes();
+  choose1('foe', solo() ? 1 : FRIEND); setLevel(solo() ? opt.foe : opt.level); choose1('setup', +opt.shuffle); choose1('tc', opt.tc); choose1('side', opt.side); menuNotes();
   // The gold button is the likeliest next step: the lessons for a newcomer, then the game in progress, then a new game.
   const going = inPlay(), fresh = !opt.seen && !going;
   $('hello').hidden = !fresh; $('menuX').hidden = fresh; $('newT').hidden = fresh; $('more').open = false;
@@ -403,7 +409,7 @@ function openMenu() {
 }
 function openLog() {
   const x = listed(), { past, over, foe } = x || { past: [] }, off = past[0]?.g.turn < 0 ? 1 : 0, at = now() - 1, w = over?.winner;
-  const who = foe === FRIEND ? 'Two players' : `Against ${LEVEL[foe]}`;
+  const who = foe === FRIEND ? 'Two players' : `Against the computer, level ${label(foe)}`;
   $('logS').textContent = !past.length ? 'No moves yet.' : `${who}. ${!over ? 'Still playing.' : !w ? 'It was a draw.' : foe === FRIEND ? `${SIDE[w]} won.` : w === x.me ? 'You won.' : 'The computer won.'}`;
   const list = $('list'); let li; list.replaceChildren();
   past.forEach((e, i) => {
@@ -437,12 +443,15 @@ $('vol').onchange = () => { sound('move'); save(); };
 function openSettings() {
   document.querySelector('[name=view][value="3d"]').disabled = !!view.only2d;
   choose1('view', view.only2d ? '2d' : opt.view); showStyles(); choose1('theme', opt.theme); showSound(); $('coach').checked = opt.coach; $('spin').checked = opt.spin;
-  $('record').innerHTML = LEVEL.map((n, i) => `<tr><th scope="row">${n}</th>${(stats[i] || [0, 0, 0]).map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
+const played = LEVELS.filter(l => stats[l.id]); $('recordT').hidden = !played.length; $('record0').hidden = !!played.length;
+  $('record').innerHTML = played.map(l => `<tr><th scope="row">${label(l.id)}</th>${stats[l.id].map(x => `<td>${+x}</td>`).join('')}</tr>`).join('');
   settings.showModal(); settings.scrollTop = 0;
 }
 $('tcs').innerHTML = TCS.map(t => `<label><input type="radio" name="tc" value="${t.id}"><span>${t.base ? (t.inc ? `${t.base} | ${t.inc}` : `${t.base} min`) : 'None'}</span></label>`).join('');
 $('themes').innerHTML = THEMES.map(t => `<label><input type="radio" name="theme" value="${t.id}"><span><i style="background:conic-gradient(${t.dark} 25%,${t.light} 0 50%,${t.dark} 0 75%,${t.light} 0)"></i>${t.name}</span></label>`).join('');
 menu.addEventListener('change', menuNotes);
+$('elo').oninput = showLevel;
+for (const [id, by] of [['eloLo', -1], ['eloHi', 1]]) $(id).onclick = () => { $('elo').value = +$('elo').value + by; showLevel(); };
 settings.addEventListener('change', e => { // settings apply at once
   if (e.target === $('vol')) return;
   opt.sound = $('sfx').checked; for (const k of KINDS) opt.sfx[k] = $('sfx-' + k).checked;
@@ -458,7 +467,7 @@ function ask(title, text, button, then, draw = false) {
   $('aT').textContent = title; $('aS').textContent = text; $('askYes').textContent = button; $('askDraw').hidden = !draw; yes = then; $('ask').showModal();
 }
 $('play').onclick = () => (inPlay() ? ask('Start a new game?', 'This ends the game you’re playing now, and you can’t get it back.', 'Start new game', newGame) : newGame());
-const newGame = () => { opt.seen = true; opt.foe = +chosen('foe'); opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
+const newGame = () => { opt.seen = true; opt.level = levels()[+$('elo').value].id; opt.foe = +chosen('foe') === FRIEND ? FRIEND : opt.level; opt.tc = chosen('tc') || 'none'; opt.side = chosen('side') || 'w'; opt.shuffle = !!+chosen('setup'); menu.close(); start(); };
 $('resume').onclick = $('menuX').onclick = () => menu.close();
 $('learn').onclick = $('helloB').onclick = () => { menu.close(); startLesson(0); };
 $('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = () => $('rules').close();

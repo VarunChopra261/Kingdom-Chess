@@ -11,9 +11,9 @@ Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr
 2. Start the game: `npx -y serve -l 5173 .` and open http://localhost:5173. There's no test data to seed: the menu opens on a new game. The game is saved in localStorage under `kingdom-chess-v1`, so clear it to start fresh.
 3. In a 375×667 touch viewport, and again at 1280×720:
    - Tap **Learn** and finish all four lessons.
-   - Start a **Shuffle** game against **Easy** and play three turns by tapping, then one by dragging a piece.
+   - Start a **Shuffle** game at **1000** and play three turns by tapping, then one by dragging a piece.
    - Use the arrow keys and Enter to make one move on desktop.
-   - Press **Undo** and **Hint**, then reload and check the game is still there and **Undo** still works. Do **Undo** against **Master** too: it must be your move afterwards.
+   - Press **Undo** and **Hint**, then reload and check the game is still there and **Undo** still works. Do **Undo** against **Max** too: it must be your move afterwards.
    - Start a game as **Black**: the board turns and the computer moves first.
    - Open **Menu › Moves** and tap a move, step with the arrows, then tap the board to return. Finish a game, reload, and check **Moves** still lists it.
    - Open **Learn** in the middle of a game, then **Leave**: the game must come back.

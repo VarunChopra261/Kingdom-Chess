@@ -63,14 +63,13 @@ function search(st, side, depth, a, beta, ply, ctx) {
   return best;
 }
 
-// level: 0 easy, 1 medium, 2 hard
-export const LEVELS = [{ depth: 1, noise: 140, ms: 400, slip: .2 }, { depth: 3, noise: 25, ms: 900, slip: 0 }, { depth: 20, noise: 0, ms: 1600, slip: 0 }];
-
-export function choose(g, level, opt = LEVELS[level], rnd = Math.random) {
+// opt says how well to play (src/levels.js has the settings for each level). depth: moves to look ahead. noise: how
+// far it can misjudge a move, in hundredths of a pawn. slip: how often it plays any safe-looking move. ms: time limit.
+export function choose(g, opt, rnd = Math.random) {
   const side = g.turn, root = { b: Int8Array.from(g.b), castle: g.castle, ep: g.ep, kx: g.kx };
   let moves = E.legal(root, side);
   if (moves.length < 2) return moves[0];
-  // Easy sometimes plays any move that doesn't simply lose a piece, so young players can win.
+  // The easier levels sometimes play any move that doesn't simply lose a piece, so young players can win.
   if (opt.slip && rnd() < opt.slip) {
     const calm = moves.filter(m => { const n = E.make(root, m, side); return !E.attacked(n.b, to(m), -side); });
     if (calm.length) return calm[Math.floor(rnd() * calm.length)];

@@ -1,6 +1,6 @@
 # Fairy-Stockfish (WebAssembly build)
 
-The Hard and Master computer players use Fairy-Stockfish, a free chess engine that plays many chess variants, including Capablanca chess (the 10 x 8 board with the Archbishop and Chancellor, which Kingdom Chess calls the Unicorn and the Dragon).
+The computer levels from 1600 Elo up use Fairy-Stockfish, a free chess engine that plays many chess variants, including Capablanca chess (the 10 x 8 board with the Archbishop and Chancellor, which Kingdom Chess calls the Unicorn and the Dragon).
 
 - Files: `stockfish.js`, `stockfish.wasm` and `stockfish.worker.js`, copied unchanged from the npm package `fairy-stockfish-nnue.wasm` version 1.1.12 (the large-board build).
 - Source code: https://github.com/fairy-stockfish/fairy-stockfish.wasm and https://github.com/fairy-stockfish/Fairy-Stockfish
