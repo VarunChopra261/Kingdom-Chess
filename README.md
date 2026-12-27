@@ -70,7 +70,8 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - Resign, or agree a draw with a friend, and copy the moves in the format other chess programs read
 - Computer opponent with a rating slider: 15 levels from 250 to 2800 Elo, then Max. Or two players on one device. From 1600 up you play [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine. The ratings are approximate: they come from matches between the levels and from Fairy-Stockfish’s own scale, not from games against people
 - Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
-- Premoves: while the computer is thinking, pick your next move and it plays the moment the computer moves, if it's still legal. Tap anywhere else or press Escape to cancel it
+- Premoves: while the computer is thinking, line up as many moves as you like. Each plays as soon as the computer has moved, if it's still legal; if one isn't, the rest are cancelled. Drag a piece onto one of your own to take back there if it's captured. Tap an empty square, right-click or press Escape to cancel them
+- Arrows and marked squares to plan with, on your turn or the computer's: press **Draw** and drag or tap, or use the right mouse button. Your next move clears them, and so does tapping an empty square
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint, F to turn the board, [ and ] to step through the moves
 - Your game is saved, so you can close it and come back
 

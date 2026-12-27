@@ -133,3 +133,21 @@ test('saves from the four old levels move to the closest rating', () => {
   assert.deepEqual(upgrade({}), {});
   const played = upgrade({ opt: { foe: 0, v: 2 }, stats: {} }).opt.foe; assert.ok(LEVELS.some(l => l.id === played));
 });
+
+test('premoves can be queued: each starts where the one before ends', () => {
+  const g = E.newGame(), at = E.at;
+  const a = E.ahead(g, [at(1, 0), at(2, 2)], 1), b = E.ahead(a, [at(2, 2), at(3, 4)], 1);
+  assert.equal(b.b[at(3, 4)], 2, 'the knight has jumped twice'); assert.equal(b.b[at(1, 0)], 0); assert.equal(g.b[at(1, 0)], 2, 'the game itself is untouched');
+  assert.ok(E.reach(a, at(2, 2), 1).includes(at(3, 4)));
+  const c = E.fromFEN('rnubqkbdnr/pppppppppp/10/10/10/10/PPPPPPPPPP/R4K3R w KQkq - 0 1');
+  assert.deepEqual([...E.ahead(c, [at(5, 0), at(8, 0)], 1).b.slice(5, 10)], [0, 0, 4, 6, 0], 'castling brings the rook along');
+  assert.equal(E.ahead(E.fromFEN('9k/2P7/10/10/10/10/10/K9 w - - 0 1'), [at(2, 6), at(2, 7)], 1).b[at(2, 7)], 5, 'a pawn becomes a queen');
+  assert.deepEqual(E.reach(g, at(5, 0), 1), [], 'the king can\'t aim to castle through its own pieces');
+});
+
+test('a premove may take back on an own piece\'s square, but never on the king\'s', () => {
+  const g = E.newGame(), at = E.at;
+  assert.ok(!E.reach(g, at(1, 0), 1).includes(at(3, 1))); assert.ok(E.reach(g, at(1, 0), 1, true).includes(at(3, 1)));
+  assert.deepEqual(E.reach(g, at(0, 0), 1, true).sort((a, b) => a - b), [at(1, 0), at(0, 1)], 'and it stops there');
+  assert.ok(!E.reach(g, at(4, 0), 1, true).includes(at(5, 0)));
+});

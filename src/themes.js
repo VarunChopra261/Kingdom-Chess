@@ -10,6 +10,18 @@ export const THEMES = [
 export const STYLES = [{ id: 'sculpted', name: 'New', note: 'Smooth and detailed' }, { id: 'classic', name: 'Classic', note: 'Bold and playful' }];
 export const STYLE2D = { id: 'flat', name: 'Classic', note: 'Flat pieces, clear at a glance' };
 // Marks on the 2D board, the same in scene.js and flat.js: a colour and how solid it is.
-export const MARKS2D = { move: ['#000000', .24], risky: ['#ff7a00', .92], take: ['#000000', .26], pick: ['#ffff33', .5], last: ['#ffff33', .5], hint: ['#23b4e0', .7], check: ['#f0322a', .8], cursor: ['#1d1747', 1], pre: ['#e0479e', .6], predot: ['#e0479e', .9] };
+export const MARKS2D = { move: ['#000000', .24], risky: ['#ff7a00', .92], take: ['#000000', .26], pick: ['#ffff33', .5], last: ['#ffff33', .5], hint: ['#23b4e0', .7], check: ['#f0322a', .8], cursor: ['#1d1747', 1], pre: ['#e0479e', .6], predot: ['#e0479e', .9], spot: ['#ff9500', .7] };
 export const DOT = .165, RING = [.4, .49]; // sizes of the dot, and of the ring's inner and outer edge, in squares
+// Planning arrows, on every board. arrow() gives the outline of one from point a to point b, in squares. Like a knight's jump,
+// an arrow two squares one way and one to the side turns a corner.
+export const ARROW = ['#ff9500', .85];
+export function arrow([ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, L = Math.abs(dx * dy) === 2, w = .1, wide = .27, head = .42, start = .3;
+  const turn = L ? (Math.abs(dx) > Math.abs(dy) ? [bx, ay] : [ax, by]) : null;
+  const dir = ([x, y], [X, Y]) => { const d = Math.hypot(X - x, Y - y); return [(X - x) / d, (Y - y) / d]; };
+  const u = dir([ax, ay], turn || [bx, by]), v = turn ? dir(turn, [bx, by]) : u, nx = bx - v[0] * head, ny = by - v[1] * head;
+  const side = k => [[ax + u[0] * start - u[1] * k * w, ay + u[1] * start + u[0] * k * w], ...(turn ? [[turn[0] - (u[1] + v[1]) * k * w, turn[1] + (u[0] + v[0]) * k * w]] : []),
+    [nx - v[1] * k * w, ny + v[0] * k * w], [nx - v[1] * k * wide, ny + v[0] * k * wide]];
+  return [...side(1), [bx, by], ...side(-1).reverse()];
+}
 export const theme = id => THEMES.find(t => t.id === id) || THEMES[0];
