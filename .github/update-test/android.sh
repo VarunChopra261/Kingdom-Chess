@@ -1,4 +1,3 @@
-set -x
 T=.github/update-test; mkdir -p out
 adb reverse tcp:8099 tcp:8099
 (cd serve && python3 ../$T/serve.py >/dev/null 2>&1 </dev/null &) ; sleep 1
@@ -18,11 +17,13 @@ for n in re.findall(r'<node [^>]*>',open('u.xml').read()):
         x=list(map(int,re.findall(r'\d+',re.search(r'bounds=\"([^\"]*)\"',n).group(1)))); print((x[0]+x[2])//2,(x[1]+x[3])//2); break
 " "$1"); [ -n "$b" ] && { echo "tap $1 at $b"; adb shell input tap $b; return 0; }; sleep 1; done
   echo "NO BUTTON $1"; grep -o ' text="[^"]*"' u.xml | sort -u; return 1; }
-shot() { adb exec-out screencap -p > out/$1.png; }
+shot() { echo "$1: $(adb shell dumpsys window | grep mCurrentFocus)"; adb exec-out screencap -p > out/$1.png; }
 sleep 2; shot 1-after-tap
 tap Settings; sleep 3; shot 2-settings
 tap 'Allow from this source'; sleep 2; shot 3-allowed
-adb shell input keyevent BACK; sleep 3; shot 4-back
+adb shell dumpsys package com.varunchopra.fourfoldchess | grep -i request_install; adb shell appops get com.varunchopra.fourfoldchess REQUEST_INSTALL_PACKAGES
+adb shell input keyevent 4; sleep 3; shot 4-back
+if adb shell dumpsys window | grep mCurrentFocus | grep -qi settings; then echo still in settings; tap 'Navigate up|Back'; sleep 3; shot 4a-up; fi
 tap 'Update|Install' || { adb shell am start -n com.varunchopra.fourfoldchess/.MainActivity; sleep 20; shot 4b; }
 sleep 12; shot 5-updated
 tap Open; sleep 15; shot 6-opened

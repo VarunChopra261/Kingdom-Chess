@@ -1,0 +1,45 @@
+# Temporary: installs an old version on each system, presses the update button and checks the new version is running.
+name: update-test-android
+on: { push: { branches: ['claude/project-thread-as7xg5'], paths: ['.github/workflows/update-test-android.yml', '.github/update-test/android.sh', 'android/**', 'src/**'] } }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Build an old and a new version, signed with a throwaway debug key, that look for updates on this machine
+        run: |
+          npm ci
+          sed -i 's#https://api.github.com/repos/${me.repo}/releases/latest#http://127.0.0.1:8099/latest.json#' src/updates.js
+          sed -i 's#https://github.com/varunchopra261/kingdom-chess/releases/download/#http://127.0.0.1:8099/#' android/app/src/main/java/com/varunchopra/fourfoldchess/UpdaterPlugin.java
+          sed -i 's#android:allowBackup#android:usesCleartextTraffic="true" android:allowBackup#' android/app/src/main/AndroidManifest.xml
+          mkdir serve
+          for n in 1 99; do
+            npm version 1.0.$n --no-git-tag-version --allow-same-version; node tools/build-www.js; npx cap sync android
+            (cd android && ./gradlew --no-daemon assembleDebug -PversionCode=$n -PversionName=1.0.$n); cp android/app/build/outputs/apk/debug/app-debug.apk v$n.apk
+          done
+          mv v99.apk serve/kingdom-chess-1.0.99-android.apk
+          sha=$(sha256sum serve/*.apk | cut -d' ' -f1)
+          echo "{\"tag_name\":\"v1.0.99\",\"html_url\":\"https://github.com\",\"assets\":[{\"name\":\"kingdom-chess-1.0.99-android.apk\",\"digest\":\"sha256:$sha\",\"browser_download_url\":\"http://127.0.0.1:8099/kingdom-chess-1.0.99-android.apk\"}]}" > serve/latest.json
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          disable-animations: false
+          script: timeout 500 bash .github/update-test/android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-android, path: out }
+      - if: always()
+        run: |
+          cd out; montage *.png -tile 8x -geometry 340x755+4+4 m.jpg; echo "B64 m.jpg"; base64 m.jpg; echo B64END
+          ffmpeg -v error -i v.mp4 -c:v libx264 -crf 20 -preset slow -r 30 -pix_fmt yuv420p w.mp4; ls -la; echo "B64 w.mp4"; base64 w.mp4; echo B64END; cat log.txt
