@@ -113,18 +113,21 @@ function outOfTime(side) {
 setInterval(() => { if (clock && !over && lesson < 0) drawClocks(); }, 100);
 
 // ---------- premoves: during the computer's turn, line up your next moves ----------
-// pre: the queue, each [from, to]. The board shows the pieces where the queue would take them. landing: the computer's
-// move is on its way to its square. Premoves still count then, but the board shows the real position.
-let pre = [], prePick = -1, preTargets = [], landing = false;
+// pre: the queue, each [from, to]. Until the last one has played, the board shows the pieces where the queue would take them,
+// with the squares in pink. landing: the computer's move is on its way to its square; premoves can still be added then.
+// real: the board shows the real position after all, so the next premove slides to its square like any other move.
+let pre = [], prePick = -1, preTargets = [], landing = false, real = false;
 const canPremove = () => lesson < 0 && looking < 0 && solo() && !over && (g.turn === -me || landing);
+const pink = () => [...new Set([...pre.flat(), ...(prePick >= 0 ? [prePick] : [])])];
 const planned = () => pre.reduce((x, m) => E.ahead(x, m, me), g); // the position once the whole queue has played
 function dropPre() { prePick = -1; preTargets = []; if (pre.length) { pre = []; view.setBoard(g.b); } }
 function pickPre(s) {
   const x = planned(); prePick = s >= 0 && x.b[s] * me > 0 ? s : -1;
   preTargets = prePick < 0 ? [] : E.reach(x, s, me).map(t => ({ s: t, take: !!x.b[t] }));
-  view.lift(prePick < 0 || (landing && pre.length) ? null : s);
+  view.lift(prePick < 0 ? null : s);
 }
 function addPremove(f, t) {
+  if (landing && !pre.length) real = true;
   pre.push([f, t]); pickPre(-1); if (!landing) view.setBoard(planned().b); refresh();
 }
 function premoveTap(s) {
@@ -137,7 +140,7 @@ function premoveTap(s) {
 function cancelPre() { const n = pre.length; dropPre(); view.lift(null); refresh(n > 1 ? 'Premoves cancelled.' : 'Premove cancelled.'); }
 function firePremove() {
   const [f, t] = pre[0], ms = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
-  if (ms.length) { pre.shift(); return commit(ms.find(m => promo(m) === Q) ?? ms[0]); }
+  if (ms.length) { pre.shift(); return commit(ms.find(m => promo(m) === Q) ?? ms[0], true); }
   const n = pre.length; dropPre(); refresh(n > 1 ? 'Your next premove isn’t legal now, so your premoves were cancelled.' : 'Your premove isn’t a legal move now, so it was cancelled.');
 }
 
@@ -236,7 +239,7 @@ function refresh(msg, warn = false) {
     drawPlayers(); drawClocks(); return buttons(false);
   }
   const check = !over && E.inCheck(g.b, g.turn) ? E.kingAt(g.b, g.turn) : -1, mine = human();
-  view.show({ picked, targets, last, hint, check, cursor, pre: [...new Set([...pre.flat(), ...(prePick >= 0 ? [prePick] : [])])], preTargets });
+  view.show({ picked, targets, last, hint, check, cursor, pre: pink(), preTargets });
   let t, s = '';
   if (lesson >= 0) { t = `Lesson ${lesson + 1} of ${LESSONS.length}`; s = LESSONS[lesson].say; }
   else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'To look back over the game, open Moves in the menu.'; }
@@ -316,19 +319,23 @@ async function attempt(f, t) {
   wipe();
   commit(m);
 }
-async function commit(m) {
+async function commit(m, premoved = false) {
   if (looking >= 0) live();
   const my = epoch, side = g.turn, p = g.b[from(m)], cap = E.takenAt(m, side), taken = g.b[cap], castle = flag(m) === CASTLE;
-  if (pre.length && side !== me) view.setBoard(g.b); // show the real position again before the computer's move
+  // The computer's move plays on the board with the premoves shown, unless it touches a square they change.
+  if (side !== me) { const x = planned().b; real = [from(m), to(m), cap, ...(castle ? E.rookMove(m) : [])].some(s => x[s] !== g.b[s]); if (real) view.setBoard(g.b); }
   busy = true; landing = lesson < 0 && solo() && side !== me; const s = step(g, m, last); past.push(s.past); g = s.n; last = [from(m), to(m)]; picked = -1; targets = []; hint = null;
   punch(side); over = lesson < 0 ? E.result(g) : null; if (over) stopClock(); save();
-  view.lift(null); view.show({ last }); if (lesson < 0) { drawPlayers(); drawClocks(); }
+  view.lift(null); view.show({ last, pre: pink() }); if (lesson < 0) { drawPlayers(); drawClocks(); }
   const check = E.inCheck(g.b, g.turn);
   const live = castle ? `${SIDE[side]} castles.` : `${SIDE[side]} ${pieceName(p)} to ${E.name(to(m))}${taken ? `, capturing the ${pieceName(taken)}` : ''}${promo(m) ? `, becoming a ${NAMES[promo(m)]}` : ''}.`;
-  await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m) && !over) sound('promote'); });
+  const landed = hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m) && !over) sound('promote'); };
+  // A premoved piece already stands on its square, so it stays there. The short wait keeps its sound apart from the computer's.
+  if (premoved && !real) { view.setBoard(planned().b); await new Promise(r => setTimeout(r, 120)); if (my === epoch) landed(!!taken); }
+  else await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, landed);
   landing = false;
   if (my !== epoch) return;
-  $('live').textContent = live + (check ? ' Check!' : ''); busy = false;
+  $('live').textContent = live + (check ? ' Check!' : ''); busy = false; if (over) dropPre();
   if (lesson >= 0) return afterLesson(taken);
   if (looking < 0) face();
   refresh();
