@@ -14,7 +14,7 @@ Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr
    - Start a **Shuffle** game at **1000** and play three turns by tapping, then one by dragging a piece.
    - Use the arrow keys and Enter to make one move on desktop.
    - Press **Undo** and **Hint**, then reload and check the game is still there and **Undo** still works. Do **Undo** against **Max** too: it must be your move afterwards.
-   - While the computer thinks, line up three premoves, one of them with a piece that has already premoved, and check they play in turn. Press **Draw**, drag an arrow and tap a square, on your turn and on the computer's; do the same with the right mouse button on desktop.
+   - While the computer thinks, line up three premoves, one of them with a piece that has already premoved, and check they play in turn. Press **Draw**, drag an arrow and tap a square, on your turn and on the computer's; do the same with the right mouse button on desktop. **Undo** must take away the last one, and a left click anywhere on the board, pieces included, must clear them all.
    - Start a game as **Black**: the board turns and the computer moves first.
    - Open **Menu › Moves** and tap a move, step with the arrows, then tap the board to return. Finish a game, reload, and check **Moves** still lists it.
    - Open **Learn** in the middle of a game, then **Leave**: the game must come back.

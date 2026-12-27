@@ -45,7 +45,9 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 #turn::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;background:#999;vertical-align:-1px}
 #turn[data-side="1"]::before{background:#f6eedd;box-shadow:inset 0 0 0 2px #d4a12c}#turn[data-side="-1"]::before{background:#2b2d46;box-shadow:0 0 0 1px #fff6}
 #say{margin:2px 0 0;font-size:15px;color:var(--soft);height:2.7em;overflow:auto}.plain #say{height:auto;min-height:2.7em}#say.alert{color:var(--alert);font-weight:600}
-#viewB{float:right;width:48px;min-height:44px;padding:0;margin:0 -6px 0 8px}.compact #viewB{margin:-2px -8px 0 6px}
+/* Both boards are named, one above the other, and the one on screen is highlighted. */
+#viewB{display:grid;grid-template-rows:1fr 1fr;gap:2px;height:48px;font-size:13px;line-height:1;overflow:hidden;color:var(--soft);float:right;width:48px;min-height:44px;padding:3px;margin:0 -6px 0 8px}.compact #viewB{margin:-2px -8px 0 6px}
+#viewB span{display:grid;place-items:center;border-radius:11px}body:not([data-view="2d"]) #viewB span:first-child,[data-view="2d"] #viewB span:last-child{background:var(--violet);color:#fff}
 #upd{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:8px}
 
 .pl{display:flex;align-items:center;gap:8px;height:42px;padding:0 6px 0 4px;border-radius:14px;background:var(--card)}
@@ -91,7 +93,7 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <main id="side">
-<header id="top"><button id="viewB" aria-label="Switch to the 2D board">2D</button><h1 id="turn">Kingdom Chess</h1>
+<header id="top"><button id="viewB" aria-label="Switch to the 2D board"><span>3D</span><span>2D</span></button><h1 id="turn">Kingdom Chess</h1>
 <p id="say" aria-live="polite">Setting up the board…</p>
 <a id="upd" class="go" href="#" target="_blank" rel="noopener" hidden></a></header>
 <div class="pl" id="plTop"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
@@ -210,7 +212,7 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <h3>Draws</h3>
 <ul><li>The player to move has no legal move but isn’t in check (stalemate).</li><li>The same position comes up three times.</li><li>50 moves each with no capture and no pawn move.</li><li>Neither side has enough pieces left to checkmate.</li></ul>
 <h3>Plan ahead</h3>
-<ul><li><b>Draw.</b> Press Draw, then drag to draw an arrow or tap to mark a square, on your turn or the computer’s. Do it again to remove it. With a mouse, use the right button. Your next move clears them.</li>
+<ul><li><b>Draw.</b> Press Draw, then drag to draw an arrow or tap to mark a square, on your turn or the computer’s. Undo takes away the last one. With a mouse, use the right button. A left click, or a tap once Draw is off, clears them all, and so does your next move.</li>
 <li><b>Premoves.</b> While the computer is thinking, line up as many moves as you like. They play one after another, as long as each is legal. Drag a piece onto one of your own to take back there if it’s captured. A pawn that gets to the far side in a premove becomes a Queen.</li></ul>
 <h3>Shuffle</h3>
 <p>Choose Shuffle in the menu to mix up the back row. Both sides get the same order, the rooks and king stay in place, and the bishops always stand on different colours.</p>
