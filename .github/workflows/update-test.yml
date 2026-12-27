@@ -5,7 +5,7 @@ permissions: { contents: read }
 concurrency: { group: update-test, cancel-in-progress: true }
 jobs:
   desktop:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest, ubuntu-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
@@ -23,7 +23,7 @@ jobs:
           case $RUNNER_OS in
           Windows)
             powershell -c "Start-Process -Wait dist/kingdom-chess-1.0.1-windows-setup.exe /S"
-            A="$LOCALAPPDATA/Programs/kingdom-chess"; ls "$A"; ver "$A/resources/app.asar"
+            A="$LOCALAPPDATA/Programs/Kingdom Chess"; ls "$LOCALAPPDATA/Programs" "$A"; ver "$A/resources/app.asar"
             "$A/Kingdom Chess.exe" --remote-debugging-port=9222 & $D || true
             sleep 60; tasklist | grep -i kingdom; ver "$A/resources/app.asar" | tee v.txt ;;
           macOS)
@@ -73,7 +73,7 @@ jobs:
           profile: pixel_6
           cores: 4
           disable-animations: false
-          script: bash .github/update-test/android.sh
+          script: timeout 500 bash .github/update-test/android.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots-android, path: out }

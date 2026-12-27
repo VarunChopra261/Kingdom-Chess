@@ -1,11 +1,11 @@
 set -x
 T=.github/update-test; mkdir -p out
 adb reverse tcp:8099 tcp:8099
-(cd serve && python3 ../$T/serve.py &) ; sleep 1
+(cd serve && python3 ../$T/serve.py >/dev/null 2>&1 </dev/null &) ; sleep 1
 adb install v1.apk
 adb shell am start -n com.varunchopra.fourfoldchess/.MainActivity
 sleep 25
-(adb shell screenrecord --bit-rate 12000000 --time-limit 170 /sdcard/v.mp4 &)
+(adb shell screenrecord --bit-rate 12000000 --time-limit 170 /sdcard/v.mp4 >/dev/null 2>&1 </dev/null &)
 pid=$(adb shell pidof com.varunchopra.fourfoldchess); adb forward tcp:9222 localabstract:webview_devtools_remote_$pid
 timeout 100 node $T/drive.mjs 9222 '^Install' out/android; 
 tap() { # tap the button whose text matches $1
@@ -29,4 +29,5 @@ tap Open; sleep 15; shot 6-opened
 adb shell dumpsys package com.varunchopra.fourfoldchess | grep -E 'versionCode|versionName|lastUpdate' | tee out/version.txt
 adb logcat -d | grep -iE 'Updater|PackageInstaller|Capacitor' | tail -80 > out/log.txt
 adb shell pkill -2 screenrecord; sleep 4; adb pull /sdcard/v.mp4 out/v.mp4
+pkill -f serve.py
 grep -q versionName=1.0.99 out/version.txt
