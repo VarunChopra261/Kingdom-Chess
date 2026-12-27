@@ -13,6 +13,7 @@ import java.util.Map;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         // The phone's font size setting enlarges the game's text too. Past 130% the buttons no longer fit small screens.
         WebSettings settings = bridge.getWebView().getSettings();

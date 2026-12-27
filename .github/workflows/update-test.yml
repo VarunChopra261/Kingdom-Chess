@@ -1,0 +1,79 @@
+# Temporary: installs an old version on each system, presses the update button and checks the new version is running.
+name: update-test
+on: { push: { branches: ['claude/project-thread-as7xg5'] } }
+permissions: { contents: read }
+concurrency: { group: update-test, cancel-in-progress: true }
+jobs:
+  desktop:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm version 1.0.1 --no-git-tag-version && node tools/build-www.js
+      - run: npx electron-builder ${{ runner.os == 'Windows' && '--win' || runner.os == 'macOS' && '--mac' || '--linux AppImage' }} --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+      - name: Update
+        run: |
+          D="node .github/update-test/drive.mjs 9222 ^never out"
+          ver() { npx --yes @electron/asar extract-file "$1" www/version.json >/dev/null 2>&1; cat version.json; rm -f version.json; }
+          case $RUNNER_OS in
+          Windows)
+            powershell -c "Start-Process -Wait dist/kingdom-chess-1.0.1-windows-setup.exe /S"
+            A="$LOCALAPPDATA/Programs/kingdom-chess"; ls "$A"; ver "$A/resources/app.asar"
+            "$A/Kingdom Chess.exe" --remote-debugging-port=9222 & $D || true
+            sleep 60; tasklist | grep -i kingdom; ver "$A/resources/app.asar" | tee v.txt ;;
+          macOS)
+            hdiutil attach dist/*.dmg -nobrowse -mountpoint /tmp/m >/dev/null; ditto "/tmp/m/Kingdom Chess.app" "/Applications/Kingdom Chess.app"; hdiutil detach /tmp/m
+            A="/Applications/Kingdom Chess.app"; ver "$A/Contents/Resources/app.asar"
+            "$A/Contents/MacOS/Kingdom Chess" --remote-debugging-port=9222 & $D || true
+            sleep 40; pgrep -fl "Kingdom Chess"; ls -la /Applications | grep -i king; ver "$A/Contents/Resources/app.asar" | tee v.txt; screencapture out/after.png || true ;;
+          Linux)
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo apt-get install -y libfuse2t64 >/dev/null
+            mkdir ~/apps; cp dist/*.AppImage ~/apps/; F=$(ls ~/apps/*.AppImage); export DISPLAY=:7; Xvfb :7 -screen 0 1280x800x24 & sleep 2
+            "$F" --remote-debugging-port=9222 & $D || true
+            sleep 20; ls -la ~/apps; pgrep -fl -i kingdom | head; cd /tmp; ~/apps/*.AppImage --appimage-extract resources/app.asar >/dev/null; cd - ; ver /tmp/squashfs-root/resources/app.asar | tee v.txt ;;
+          esac
+          grep -q '"version":"1.0.3' v.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shots-${{ matrix.os }}', path: out }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Build an old and a new version, signed with a throwaway debug key, that look for updates on this machine
+        run: |
+          npm ci
+          sed -i 's#https://api.github.com/repos/${me.repo}/releases/latest#http://127.0.0.1:8099/latest.json#' src/updates.js
+          sed -i 's#https://github.com/varunchopra261/kingdom-chess/releases/download/#http://127.0.0.1:8099/#' android/app/src/main/java/com/varunchopra/fourfoldchess/UpdaterPlugin.java
+          sed -i 's#android:allowBackup#android:usesCleartextTraffic="true" android:allowBackup#' android/app/src/main/AndroidManifest.xml
+          mkdir serve
+          for n in 1 99; do
+            npm version 1.0.$n --no-git-tag-version --allow-same-version; node tools/build-www.js; npx cap sync android
+            (cd android && ./gradlew --no-daemon assembleDebug -PversionCode=$n -PversionName=1.0.$n); cp android/app/build/outputs/apk/debug/app-debug.apk v$n.apk
+          done
+          mv v99.apk serve/kingdom-chess-1.0.99-android.apk
+          sha=$(sha256sum serve/*.apk | cut -d' ' -f1)
+          echo "{\"tag_name\":\"v1.0.99\",\"html_url\":\"https://github.com\",\"assets\":[{\"name\":\"kingdom-chess-1.0.99-android.apk\",\"digest\":\"sha256:$sha\",\"browser_download_url\":\"http://127.0.0.1:8099/kingdom-chess-1.0.99-android.apk\"}]}" > serve/latest.json
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          disable-animations: false
+          script: bash .github/update-test/android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-android, path: out }

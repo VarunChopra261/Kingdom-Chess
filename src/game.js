@@ -6,6 +6,7 @@ import { makeFlat } from './flat.js';
 import { sound, setSound, loadSounds } from './sound.js';
 import { THEMES, STYLES, STYLE2D, theme } from './themes.js';
 import * as engine from './engine.js';
+import { updates } from './updates.js';
 import { LEVELS, FRIEND, MAX, TOP_BUILT_IN, level, label, upgrade } from './levels.js';
 
 const $ = id => document.getElementById(id), KEY = 'kingdom-chess-v1', { W, H, S } = E;
@@ -596,21 +597,7 @@ function layout() {
 }
 addEventListener('resize', layout); new ResizeObserver(layout).observe($('top')); new ResizeObserver(layout).observe($('bar')); document.fonts?.ready.then(layout); document.fonts?.addEventListener?.('loadingdone', layout);
 
-// ---------- app updates ----------
-// The desktop apps on Windows and Linux update themselves. On a Mac and on Android the app shows a button
-// that opens the newest release, read from version.json, which the app build writes.
-async function updates() {
-  const self = new URLSearchParams(location.search).get('shell') === 'auto';
-  if (self || !(window.Capacitor || location.protocol === 'app:')) return;
-  try {
-    const me = await (await fetch('./version.json')).json();
-    const r = await fetch(`https://api.github.com/repos/${me.repo}/releases/latest`); if (!r.ok) return;
-    const latest = await r.json(), v = String(latest.tag_name).replace(/^v/, '');
-    const [x, y] = [v, me.version].map(s => s.split('.').map(Number)), i = x.findIndex((k, j) => k !== y[j]);
-    if (i >= 0 && x[i] > y[i]) { const el = $('upd'); el.href = latest.html_url; el.textContent = `Get version ${v}`; el.hidden = false; layout(); }
-  } catch { /* offline, or the repo is private */ }
-}
-updates();
+updates($('upd'), layout);
 
 // ---------- boot: pick up where this player left off ----------
 showSound(); loadSounds(); look();

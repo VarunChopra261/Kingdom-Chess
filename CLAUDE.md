@@ -11,6 +11,7 @@ Test command: `npm test`. Full check, the same one CI runs: `bash scripts/check.
 - There is no bundler: the browser loads `src/*.js` as plain modules. three.js and the font are copied into `vendor/` so the apps work offline; to upgrade three, change `package.json`, then copy `node_modules/three/build/three.module.min.js` over the vendored one.
 - The desktop (Electron, `apps/desktop/`) and Android (Capacitor, `android/`) apps both show a copy of the game that `tools/build-www.js` puts in `www/`. Never edit `www/`.
 - Every push to `main` that touches the game runs `.github/workflows/release.yml`, which publishes a new release that installed apps update to. Version numbers come from the run number, so never set them by hand.
+- Installed apps update from a button in the game (`src/updates.js`): electron-updater on Windows and Linux, `apps/desktop/mac-update.cjs` on a Mac, `UpdaterPlugin.java` on Android. They find files by the names in `release.yml` (`-mac.dmg`, `-android.apk`, `latest*.yml`), so renaming a release file stops updates.
 - The Android signing key lives only in the `ANDROID_SIGNING` secret and the owner's backup. A different key stops every installed phone from updating, so never replace it or commit a keystore.
 - `src/flat.js` is the 2D board for phones without WebGL 2. It must offer the same functions as `src/scene.js`. Both draw 2D with the pieces in `src/pieces2d.js` and the marks in `src/themes.js`.
 - The 3D board has two looks, New and Classic (`LOOKS` in `src/scene.js`). Check a change to the 3D board in both.
