@@ -23,7 +23,15 @@ Get the newest version from the [Releases page](../../releases/latest).
 | Linux | `.AppImage` or `.deb` | Make the AppImage executable and run it, or install the `.deb`. |
 | Android 6 or newer | `kingdom-chess-…-android.apk` | Open the file and allow your browser to install apps when asked. |
 
-The warnings appear because the apps aren't signed by Microsoft or Apple, which needs paid developer accounts. Windows and Linux apps update themselves. On a Mac or Android, the game shows a **Get version …** button when a newer one is out: tap it and download the new file from the page that opens. iPhone isn't supported yet, because installing apps there needs a paid Apple developer account.
+The warnings appear because the apps aren't signed by Microsoft or Apple, which needs paid developer accounts.
+
+When a new version is out, the game shows a button and updates without leaving the app; your game and settings stay.
+
+- **Windows and Linux** download it in the background. Press **Restart to update**, or just close the game (the `.deb` asks for your password, so it only updates from the button).
+- **Mac:** press **Update to …**. The game downloads the new version, closes and opens again.
+- **Android:** tap **Update to …**, then **Update** on the screen Android shows. The first time, Android also asks you to allow Kingdom Chess to install updates.
+
+iPhone isn't supported yet, because installing apps there needs a paid Apple developer account.
 
 ## Rules
 

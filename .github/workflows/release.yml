@@ -158,7 +158,7 @@ jobs:
             echo "| Linux | \`.AppImage\` (any Linux) or \`.deb\` (Ubuntu, Debian) |"
             if ls out/*.apk >/dev/null 2>&1; then echo "| Android | \`kingdom-chess-$VERSION-android.apk\` |"; fi
             echo
-            echo "Windows and Linux apps update themselves. On a Mac or Android, the game shows a button when a new version is out."
+            echo "Already have the game? It shows a button when a new version is out, and updates from there."
             echo "The apps aren't signed by Apple or Microsoft yet, so the first launch shows a warning. See the README for the one-time steps."
             if [ "$ANDROID" != "success" ] || ! ls out/*.apk >/dev/null 2>&1; then echo; echo "_No Android app in this release._"; fi
           } > notes.md
