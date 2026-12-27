@@ -132,7 +132,7 @@ function premoveTap(s) {
   if (planned().b[s] * me > 0 && s !== prePick) { pickPre(s); return refresh(`Premove: tap where your ${pieceName(planned().b[s]).toLowerCase()} should go next.`); }
   if (prePick >= 0) { pickPre(-1); return refresh(); }
   if (pre.length) return cancelPre();
-  wipe(); refresh();
+  refresh();
 }
 function cancelPre() { const n = pre.length; dropPre(); view.lift(null); refresh(n > 1 ? 'Premoves cancelled.' : 'Premove cancelled.'); }
 function firePremove() {
@@ -142,15 +142,12 @@ function firePremove() {
 }
 
 // ---------- planning: arrows and marked squares, drawn with the right mouse button, or with any finger after pressing Draw ----------
-let arrows = [], spots = [], drawing = false;
-function wipe() { arrows = []; spots = []; view.plan(arrows, spots); }
-const same = ([a, b], [c, d]) => a === c && b === d;
+let sketch = [], drawing = false; // sketch: what is drawn, oldest first. [from, to] is an arrow, and [square, square] marks a square.
+const arrows = () => sketch.filter(([f, t]) => f !== t), spots = () => sketch.filter(([f, t]) => f === t).map(m => m[0]);
+function setSketch(list) { sketch = list; view.plan(arrows(), spots()); buttons(human()); }
+function wipe() { if (sketch.length) setSketch([]); }
 // Drawing something twice takes it away again.
-function draw(f, t) {
-  if (f === t) spots = spots.includes(f) ? spots.filter(s => s !== f) : [...spots, f];
-  else arrows = arrows.some(a => same(a, [f, t])) ? arrows.filter(a => !same(a, [f, t])) : [...arrows, [f, t]];
-  view.plan(arrows, spots);
-}
+function draw(f, t) { const rest = sketch.filter(m => m[0] !== f || m[1] !== t); setSketch(rest.length < sketch.length ? rest : [...sketch, [f, t]]); }
 
 // ---------- tutorial ----------
 const LESSONS = [
@@ -262,9 +259,9 @@ function refresh(msg, warn = false) {
   drawPlayers(); buttons(mine); drawClocks();
 }
 function buttons(mine) {
-  $('undo').disabled = busy || !!clock || !(solo() ? past.some(e => e.g.turn === me) : past.length);
+  $('undo').disabled = !sketch.length && (busy || !!clock || !(solo() ? past.some(e => e.g.turn === me) : past.length));
   $('tip').disabled = busy || !!over || !mine || !!clock;
-  for (const b of [$('undo'), $('tip')]) b.title = clock ? 'Not in timed games' : '';
+  for (const b of [$('undo'), $('tip')]) b.title = clock && !(sketch.length && b.id === 'undo') ? 'Not in timed games' : '';
   $('quit').disabled = !!over || !past.length;
   const learning = lesson >= 0; $('tools').hidden = learning || looking >= 0 || !$('end').hidden; if (over || $('tools').hidden) drawing = false; $('drawB').setAttribute('aria-pressed', drawing); $('lessonbar').hidden = !learning;
   for (const id of ['plTop', 'plBot']) $(id).hidden = learning;
@@ -294,7 +291,7 @@ function tap(s) {
   if (busy || !human()) return;
   if (picked >= 0 && targets.some(t => t.s === s)) return attempt(picked, s);
   if (g.b[s] * g.turn > 0) { if (s === picked) { clear(); return refresh(); } return select(s); }
-  const had = picked >= 0; clear(); if (!had && !g.b[s]) wipe();
+  const had = picked >= 0; clear();
   refresh(had || !g.b[s] ? '' : `${SIDE[g.turn]} moves now. Tap one of ${opt.foe === FRIEND || lesson >= 0 ? 'those' : 'your'} pieces.`);
 }
 
@@ -398,6 +395,7 @@ function start() {
   if (!human()) computer();
 }
 function undo() {
+  if (sketch.length && looking < 0 && lesson < 0 && !over) return setSketch(sketch.slice(0, -1)); // first, whatever you drew last
   if (busy || clock || lesson >= 0 || !(solo() ? past.some(e => e.g.turn === me) : past.length)) return;
   looking = -1; let e; do { e = past.pop(); } while (solo() && e.g.turn !== me);
   epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); wipe(); face(); view.setBoard(g.b); showEnd(false); refresh(); layout(); save();
@@ -564,6 +562,7 @@ cv.addEventListener('pointerdown', e => {
   const ink = e.button === 2 || (drawing && !e.button);
   if ((e.button && !ink) || down) return; const s = view.pick(e.clientX, e.clientY, ink ? undefined : wants);
   cursor = -1; down = { id: e.pointerId, x: e.clientX, y: e.clientY, s, to: s, drag: false, ink, right: e.button === 2 }; cv.setPointerCapture(e.pointerId);
+  if (!ink) wipe(); // any plain click or tap on the board clears the drawing
   if (!ink && mayPick(s) && s !== inHand() && !wants(s)) { if (canPremove()) premoveTap(s); else select(s); down.fresh = true; }
 });
 cv.addEventListener('pointermove', e => {
@@ -571,7 +570,7 @@ cv.addEventListener('pointermove', e => {
   if (e.pointerId !== down.id) return;
   if (down.ink) { // the arrow follows the finger
     const t = view.pick(e.clientX, e.clientY); if (t === down.to || down.s < 0) return; down.to = t;
-    return view.plan(t >= 0 && t !== down.s ? [...arrows, [down.s, t]] : arrows, spots);
+    return view.plan(t >= 0 && t !== down.s ? [...arrows(), [down.s, t]] : arrows(), spots());
   }
   const h = inHand(); if (h < 0 || down.s !== h) return;
   if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.drag = true;
@@ -581,7 +580,7 @@ cv.addEventListener('pointerup', e => {
   if (!down || e.pointerId !== down.id) return; const d = down; down = null;
   if (d.ink) {
     const t = view.pick(e.clientX, e.clientY);
-    if (d.s < 0 || t < 0) return view.plan(arrows, spots);
+    if (d.s < 0 || t < 0) return view.plan(arrows(), spots());
     return d.right && t === d.s && pre.length ? cancelPre() : draw(d.s, t); // a right click cancels premoves first
   }
   if (!d.drag) { if (!d.fresh) tap(d.s); return; }
@@ -591,7 +590,7 @@ cv.addEventListener('pointerup', e => {
   // Dropping a premove on one of your own pieces means: take back there if it gets captured.
   const t = nearest([h, ...E.reach(planned(), h, me, true)], e); if (t >= 0 && t !== h) addPremove(h, t); else refresh();
 });
-cv.addEventListener('pointercancel', () => { const d = down; down = null; if (d?.ink) view.plan(arrows, spots); else if (inHand() >= 0) view.lift(inHand()); });
+cv.addEventListener('pointercancel', () => { const d = down; down = null; if (d?.ink) view.plan(arrows(), spots()); else if (inHand() >= 0) view.lift(inHand()); });
 const cell = () => { const a = view.screen(0), b = view.screen(1); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 // When dropping a dragged piece, take the nearest allowed square.
 function nearest(list, { clientX: x, clientY: y }) { let best = -1, near = cell() * .75; for (const s of list) { const [a, b] = view.screen(s), d = Math.hypot(a - x, b - y); if (d < near) { near = d; best = s; } } return best; }
@@ -659,4 +658,4 @@ if (saved.game?.b?.length === S) {
   if (saved.clock) clock = { ...saved.clock, since: performance.now() }; // the clock pauses while the game is closed
   refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer();
 } else { view.setBoard(g.b); refresh(); layout(); openMenu(); }
-window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, plan: () => ({ arrows, spots, drawing }), strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };
+window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, plan: () => ({ arrows: arrows(), spots: spots(), drawing }), strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };
