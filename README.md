@@ -2,7 +2,7 @@
 
 Chess on a wider board, with two new pieces: the **Unicorn** and the **Dragon**. Every normal chess rule stays, so anyone who knows chess can play at once, and newcomers learn from a one-minute tutorial, a picture guide to every piece, and hints.
 
-Play the computer at four levels, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
+Play the computer at 15 levels, from 250 Elo to full strength, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
 
 ![A 3D chessboard, 10 squares across, floating on an island in a blue sky](docs/screenshot.png)
 
@@ -60,7 +60,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - The pieces each side has captured, and who is ahead
 - Your wins, draws and losses against each level
 - Resign, or agree a draw with a friend, and copy the moves in the format other chess programs read
-- Computer opponent at four levels, or two players on one device. Hard and Master are played by [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine: Hard plays at about 1900 Elo and Master at full strength
+- Computer opponent with a rating slider: 15 levels from 250 to 2800 Elo, then Max. Or two players on one device. From 1600 up you play [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine. The ratings are approximate: they come from matches between the levels and from Fairy-Stockfish’s own scale, not from games against people
 - Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
 - Premoves: while the computer is thinking, pick your next move and it plays the moment the computer moves, if it's still legal. Tap anywhere else or press Escape to cancel it
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint, F to turn the board, [ and ] to step through the moves
@@ -79,14 +79,15 @@ bash scripts/check.sh   # every check CI runs
 
 The web game has no build step. It needs a web server because it uses JavaScript modules.
 
-Fairy-Stockfish needs shared memory, which browsers allow only on pages sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The desktop app, the Android app and `npm start` (through `serve.json`) send them. Anywhere else, Hard and Master use the built-in engine, and the menu says so.
+Fairy-Stockfish needs shared memory, which browsers allow only on pages sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The desktop app, the Android app and `npm start` (through `serve.json`) send them. Anywhere else, the built-in engine plays and the slider ends at 1600, and the menu says so.
 
 ## Code
 
 | Path | What it does |
 | --- | --- |
 | `src/rules.js` | Chess rules for any board size, with no drawing code |
-| `src/ai.js`, `src/worker.js` | Built-in computer player: alpha-beta search in a web worker. It plays Easy and Medium, and Hard and Master when Fairy-Stockfish can't run |
+| `src/ai.js`, `src/worker.js` | Built-in computer player: alpha-beta search in a web worker. It plays the levels up to 1400, and 1600 when Fairy-Stockfish can't run |
+| `src/levels.js` | The computer's levels: their ratings and engine settings |
 | `src/engine.js` | Talks to Fairy-Stockfish in `vendor/fsf/` over UCI, the text protocol chess engines use |
 | `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). |
 | `src/flat.js` | A plain 2D board for devices that can't run the 3D one |

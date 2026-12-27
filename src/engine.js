@@ -31,13 +31,12 @@ export function start() {
 }
 
 // Best move for a position, as UCI text such as "e2e4" or "c7c8a".
-// strength: 'hard' plays at about 1900 Elo, 'master' at full strength.
+// elo: the rating to play at, or null for full strength.
 // ms: how long to think. The game works this out from the clock, so the engine never plays slowly.
-export function best(fen, moves, { strength, ms = 1500 }) {
+export function best(fen, moves, { elo = null, ms = 1500 }) {
   const job = queue.then(async () => {
-    const limit = strength === 'hard';
-    const setup = `${limit}`;
-    if (setup !== current) { say(`setoption name UCI_LimitStrength value ${limit}\nsetoption name UCI_Elo value 1900`); current = setup; }
+    const setup = String(elo);
+    if (setup !== current) { say(`setoption name UCI_LimitStrength value ${elo != null}${elo != null ? `\nsetoption name UCI_Elo value ${elo}` : ''}`); current = setup; }
     const done = hear(/^bestmove/);
     say(`position fen ${fen}${moves.length ? ' moves ' + moves.join(' ') : ''}`);
     say(`go movetime ${Math.max(50, Math.round(ms))}`);

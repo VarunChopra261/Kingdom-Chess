@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { engine, game as E, P, N, B, R, Q, K, U, D, from, to, promo, flag, CASTLE, EP } from '../src/rules.js';
 import { choose } from '../src/ai.js';
+import { LEVELS, BEST, FRIEND, MAX, level, upgrade } from '../src/levels.js';
 
 const chess = engine(8, 8, false), sq = n => E.at(n.charCodeAt(0) - 97, +n.slice(1) - 1);
 const count = (e, fen, d) => { const g = fen ? e.fromFEN(fen) : e.newGame(); return e.perft(g, g.turn, d); };
@@ -81,10 +82,10 @@ test('play never changes the old position', () => {
 });
 test('computer finds mate in one and only plays legal moves', () => {
   const mate = E.fromFEN('k9/pp8/10/10/10/10/10/K3D5 w - - 0 1');
-  for (const level of [1, 2]) assert.equal(E.result(E.play(mate, choose(mate, level))).why, 'mate');
-  for (const level of [0, 1]) {
-    let g = E.newGame({ shuffle: level === 1 }), n = 0;
-    while (!E.result(g) && n++ < 40) { const m = choose(g, level, { depth: level + 1, noise: 30, ms: 100, slip: .2 }); assert.ok(E.legal(g, g.turn).includes(m)); g = E.play(g, m); }
+  for (const opt of [level(1400).ai, BEST]) assert.equal(E.result(E.play(mate, choose(mate, opt))).why, 'mate');
+  for (const n0 of [0, 1]) {
+    let g = E.newGame({ shuffle: n0 === 1 }), n = 0;
+    while (!E.result(g) && n++ < 40) { const m = choose(g, { depth: n0 + 1, noise: 30, ms: 100, slip: .2 }); assert.ok(E.legal(g, g.turn).includes(m)); g = E.play(g, m); }
   }
 });
 
@@ -120,4 +121,15 @@ test('moves are written the way chess players write them', () => {
   assert.equal(write('9k/10/2N3N3/10/2N7/10/10/K9 w - - 0 1', 'c6e5'), 'Nc6e5');
   const g = E.fromFEN('9k/10/10/10/10/10/10/K1U7 w - - 0 1');
   assert.equal(E.san(g, E.fromUci(g, 'c1d3'), ' PNBRQKAC'), 'Ad3');
+});
+
+test('saves from the four old levels move to the closest rating', () => {
+  const foe = (foe, v) => upgrade({ opt: { foe, v } }).opt.foe;
+  assert.deepEqual([0, 1, 2, 3, 4].map(f => foe(f, 2)), [1000, 1400, 1800, MAX, FRIEND]);
+  assert.equal(foe(3, undefined), FRIEND); // the oldest saves used 3 for a friend
+  const s = upgrade({ opt: { foe: 3, v: 2, theme: 'wood' }, recent: { foe: 1, me: -1 }, stats: { 0: [3, 1, 2], 3: [0, 0, 4] } });
+  assert.deepEqual(s, { opt: { foe: MAX, v: 3, theme: 'wood' }, recent: { foe: 1400, me: -1 }, stats: { 1000: [3, 1, 2], [MAX]: [0, 0, 4] } });
+  assert.equal(upgrade(s), s); // and only once
+  assert.deepEqual(upgrade({}), {});
+  const played = upgrade({ opt: { foe: 0, v: 2 }, stats: {} }).opt.foe; assert.ok(LEVELS.some(l => l.id === played));
 });

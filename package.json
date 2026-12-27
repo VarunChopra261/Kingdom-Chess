@@ -9,6 +9,7 @@
     "test": "node --test",
     "models": "node tools/build-models.js",
     "selfplay": "node tools/selfplay.js",
+    "ladder": "node tools/ladder.js",
     "www": "node tools/build-www.js",
     "desktop": "node tools/build-www.js && electron .",
     "dist:desktop": "node tools/build-www.js && electron-builder --publish never",
