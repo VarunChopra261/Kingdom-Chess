@@ -23,7 +23,9 @@ tap Settings; sleep 3; shot 2-settings
 tap 'Allow from this source'; sleep 2; shot 3-allowed
 tap 'Update|Install' || { adb shell am start -n com.varunchopra.fourfoldchess/.MainActivity; sleep 15; shot 4b; }
 sleep 12; shot 5-updated
-tap Open; sleep 15; shot 6-opened
+tap Open; sleep 22; shot 6-opened
+adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof com.varunchopra.fourfoldchess)
+node -e "fetch('http://127.0.0.1:9333/json').then(r=>r.json()).then(p=>{const w=new WebSocket(p[0].webSocketDebuggerUrl);w.onopen=()=>w.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'JSON.stringify([FF.state().past,document.getElementById(\\'say\\').textContent,document.getElementById(\\'upd\\').hidden])'}}));w.onmessage=m=>{console.log('AFTER '+JSON.parse(m.data).result.result.value);process.exit()}})"
 adb shell dumpsys package com.varunchopra.fourfoldchess | grep -E 'versionCode|versionName|lastUpdate' | tee out/version.txt
 adb logcat -d | grep -iE 'Updater|PackageInstaller|Capacitor' | tail -80 > out/log.txt
 adb shell pkill -2 screenrecord; sleep 4; adb pull /sdcard/v.mp4 out/v.mp4

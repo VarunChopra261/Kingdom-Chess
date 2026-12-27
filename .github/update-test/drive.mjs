@@ -9,7 +9,8 @@ for (let i = 0; i < 90 && !ws; i++) { try { const p = (await (await fetch(`http:
 let closed = false; ws.onclose = () => { closed = true; }; ws.onmessage = m => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result || d); };
 const shot = async n => { if (dir) { const s = await cmd('Page.captureScreenshot', { format: 'jpeg', quality: 80 }).catch(() => null); if (s?.data) writeFileSync(`${dir}/${n}.jpg`, Buffer.from(s.data, 'base64')); } };
 console.log('version', await js("fetch('./version.json').then(r=>r.text())"), 'isolated', await js('crossOriginIsolated'));
-await js("document.getElementById('menu')?.close?.()");
+if (done === '^Install') { await js("document.getElementById('play').click()"); await nap(4000); await js('FF.tap(64)'); await nap(1500); await js('FF.tap(44)'); await nap(9000); console.log('moves played', await js('FF.state().past')); }
+else await js("document.getElementById('menu')?.close?.()");
 let was = '', clicks = 0;
 while (Date.now() - t0 < 900000 && !closed) {
   const t = await js("(u=>u.hidden?'':u.textContent)(document.getElementById('upd'))").catch(() => null);
