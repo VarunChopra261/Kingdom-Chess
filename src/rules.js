@@ -156,23 +156,30 @@ export function engine(W = 10, H = 8, extra = true) {
 
   // Where a piece could go next turn if the opponent cleared the way: for premoves.
   // Own pieces block, enemy pieces don't (they may move), and pawns may always aim diagonally.
-  function reach(st, s, side) {
-    const b = st.b, p = b[s] * side, out = new Set(), mine = t => b[t] * side > 0;
+  // retake: also squares held by an own piece, to take back there if the opponent captures it.
+  function reach(st, s, side, retake = false) {
+    const b = st.b, p = b[s] * side, out = new Set(), own = t => b[t] * side > 0, mine = t => own(t) && !(retake && b[t] !== K * side);
     if (p <= 0) return [];
     if (p === P) {
       const x = X(s), y = Y(s), t = s + side * W, start = side > 0 ? 1 : H - 2;
-      if (on(x, y + side) && !mine(t)) { out.add(t); if (y === start && !mine(t + side * W)) out.add(t + side * W); }
+      if (on(x, y + side) && !own(t)) { out.add(t); if (y === start && !own(t + side * W)) out.add(t + side * W); }
       for (const dx of [-1, 1]) if (on(x + dx, y + side) && !mine(t + dx)) out.add(t + dx);
     }
     if (leaps(p)) for (const t of NJ[s]) if (!mine(t)) out.add(t);
     if (p === K) {
       for (const t of KJ[s]) if (!mine(t)) out.add(t);
       const y = side > 0 ? 0 : H - 1, [ks, qs] = side > 0 ? [1, 2] : [4, 8];
-      if (s === at(st.kx, y) && st.castle & ks) out.add(at(W - 2, y));
-      if (s === at(st.kx, y) && st.castle & qs) out.add(at(2, y));
+      const open = (a, z) => { for (let x = a; x <= z; x++) if (own(at(x, y))) return false; return true; };
+      if (s === at(st.kx, y) && st.castle & ks && open(st.kx + 1, W - 2)) out.add(at(W - 2, y));
+      if (s === at(st.kx, y) && st.castle & qs && open(1, st.kx - 1)) out.add(at(2, y));
     }
-    for (const rs of [straight(p) ? ORS[s] : [], diagonal(p) ? DIS[s] : []]) for (const r of rs) for (const t of r) { if (mine(t)) break; out.add(t); }
+    for (const rs of [straight(p) ? ORS[s] : [], diagonal(p) ? DIS[s] : []]) for (const r of rs) for (const t of r) { if (mine(t)) break; out.add(t); if (own(t)) break; }
     return [...out];
+  }
+  // The position after a premove, as if the opponent had passed, so the next premove can start from there.
+  function ahead(st, [f, t], side) {
+    const p = st.b[f] * side; if (p <= 0) return st;
+    return make(st, mv(f, t, p === K && Math.abs(X(t) - X(f)) > 1 ? CASTLE : 0, p === P && Y(t) === (side > 0 ? H - 1 : 0) ? Q : 0), side);
   }
 
   // Positions and moves in the notation chess engines use. The Unicorn is written a (archbishop) and the Dragon c (chancellor).
@@ -207,7 +214,7 @@ export function engine(W = 10, H = 8, extra = true) {
   const perft = (st, side, d) => d === 0 ? 1 : legal(st, side).reduce((n, m) => n + perft(make(st, m, side), -side, d - 1), 0);
   const name = s => String.fromCharCode(97 + X(s)) + (Y(s) + 1);
 
-  return { W, H, S, X, Y, at, reach, toFEN, uci, fromUci, san, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
+  return { W, H, S, X, Y, at, reach, ahead, toFEN, uci, fromUci, san, attacked, inCheck, kingAt, gen, make, legal, play, result, newGame, fromFEN, perft, key, rookMove, takenAt, name, PROMOS };
 }
 
 // The game itself

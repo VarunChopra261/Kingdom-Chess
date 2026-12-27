@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import MESHES from './meshes.js';
 import { game as E, NAMES, N, K, U, D } from './rules.js';
-import { theme as themeOf, MARKS2D, DOT, RING } from './themes.js';
+import { theme as themeOf, MARKS2D, DOT, RING, ARROW, arrow } from './themes.js';
 import { pieceURL } from './pieces2d.js';
 
 const { W, H, S } = E, still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -119,12 +119,24 @@ export function makeScene(canvas) {
   const M = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
   const G = { dot: new THREE.CylinderGeometry(.15, .15, .03, 24), ring: new THREE.TorusGeometry(.43, .05, 10, 40), square: new THREE.PlaneGeometry(.97, .97) };
   G.ring.rotateX(Math.PI / 2); G.square.rotateX(-Math.PI / 2);
-  const C = { move: M('#1d1747', .55), risky: M('#ff7a00', .9), take: M('#ff2350'), pick: M('#ffe14a', .7), last: M('#f6e25a', .45), hint: M('#23c4e0', .75), check: M('#ff2350', .8), cursor: M('#1d1747'), pre: M('#e0479e', .6), predot: M('#e0479e', .9) };
+  const C = { move: M('#1d1747', .55), risky: M('#ff7a00', .9), take: M('#ff2350'), pick: M('#ffe14a', .7), last: M('#f6e25a', .45), hint: M('#23c4e0', .75), check: M('#ff2350', .8), cursor: M('#1d1747'), pre: M('#e0479e', .6), predot: M('#e0479e', .9), spot: M('#ff9500', .75) };
   const G2 = { dot: new THREE.CircleGeometry(DOT, 32), ring: new THREE.RingGeometry(...RING, 48), square: new THREE.PlaneGeometry(1, 1) }, C2 = {}; // the 2D marks
   for (const g of Object.values(G2)) g.rotateX(-Math.PI / 2);
   for (const [k, [c, o]] of Object.entries(MARKS2D)) C2[k] = M(c, o);
   const pulse = [];
-  const mark = (s, kind, color, lift = .02) => { const o = new THREE.Mesh((flat ? G2 : G)[kind], (flat ? C2 : C)[color]); o.position.copy(place(s)); o.position.y += lift; o.renderOrder = 2; marks.add(o); return o; };
+  const mark = (s, kind, color, lift = .02, into = marks) => { const o = new THREE.Mesh((flat ? G2 : G)[kind], (flat ? C2 : C)[color]); o.position.copy(place(s)); o.position.y += lift; o.renderOrder = 2; into.add(o); return o; };
+  // The player's own arrows and marked squares. Arrows show over the pieces, so a tall piece never hides one.
+  const inkG = new THREE.Group(), ink = M(...ARROW); ink.depthTest = false; scene.add(inkG); let arrows = [], spots = [];
+  function plan(a = arrows, s = spots) {
+    arrows = a; spots = s; for (const o of inkG.children) if (o.material === ink) o.geometry.dispose();
+    inkG.clear();
+    for (const q of spots) mark(q, 'square', 'spot', .022, inkG);
+    for (const [f, t] of arrows) {
+      const at = q => { const v = place(q); return [v.x, -v.z]; }, o = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(arrow(at(f), at(t)).map(p => new THREE.Vector2(...p)))).rotateX(-Math.PI / 2), ink);
+      o.position.y = .05; o.renderOrder = 5; inkG.add(o);
+    }
+    dirty();
+  }
 
   // ---- piece pictures for the menus: each model drawn from the side ----
   const ICON = 384, iconScene = new THREE.Scene(), iconCam = new THREE.OrthographicCamera(-.76, .76, 1.5, -.02, -5, 5), iconLines = outline('#1c1836', 4.5);
@@ -196,7 +208,7 @@ export function makeScene(canvas) {
     lift(null); turned = v;
     for (const t of tiles) { const y = t.position.y; t.position.copy(place(t.userData.s)); t.position.y = y; }
     for (const o of pieces.values()) { o.position.copy(place(o.userData.s)); dress(o, o.userData.p); }
-    dirty();
+    plan();
   }
 
   // ---- 2D or 3D ----
@@ -204,7 +216,7 @@ export function makeScene(canvas) {
     flat = v === '2d'; cam = flat ? cam2 : cam3;
     for (const o of pieces.values()) show3d(o);
     for (const o of [...props, ...tiles, island]) o.visible = !flat;
-    sheet.visible = flat; sun.castShadow = !flat; fitted = ''; show(shown); dirty();
+    sheet.visible = flat; sun.castShadow = !flat; fitted = ''; show(shown); plan();
   }
 
   // ---- the look of the 3D board: new or classic ----
@@ -348,7 +360,7 @@ export function makeScene(canvas) {
     marks.clear(); pulse.length = 0;
     if (last) for (const s of last) mark(s, 'square', 'last', .012);
     if (pre) for (const s of pre) mark(s, 'square', 'pre', .018); // a premove, in pink
-    for (const s of preTargets) mark(s, 'dot', 'predot', .04);
+    for (const t of preTargets) mark(t.s, t.take ? 'ring' : 'dot', 'predot', .04);
     if (check >= 0) { mark(check, 'square', 'check', .014); if (!flat) pulse.push(mark(check, 'ring', 'take', .06)); }
     if (hint) for (const s of hint) mark(s, 'square', 'hint', .016);
     if (picked >= 0) mark(picked, 'square', 'pick', .02);
@@ -360,5 +372,5 @@ export function makeScene(canvas) {
     dirty();
   }
   const cheer = side => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => burst(new THREE.Vector3((i - 2) * 2.2, 1.5, (i % 2) * 3 - 1.5), side > 0 ? colorsOf(1) : side < 0 ? colorsOf(-1) : ['#ffffff', '#ffd23f'], 26), i * 220));
-  return { setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setStyle, setTheme, setTurned, iconURL };
+  return { setBoard, move, show, plan, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setStyle, setTheme, setTurned, iconURL };
 }

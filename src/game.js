@@ -104,7 +104,7 @@ function drawClocks() {
   }
 }
 function outOfTime(side) {
-  stopClock(); clock.left[side] = 0; epoch++; engine.stop(); busy = false; pre = null; prePick = -1; preTargets = []; clear();
+  stopClock(); clock.left[side] = 0; epoch++; engine.stop(); busy = false; dropPre(); clear();
   for (const d of [promoDialog, $('ask')]) if (d.open) d.close('');
   if (looking >= 0) live();
   view.setBoard(g.b); const lone = !g.b.some(p => p * -side > 0 && Math.abs(p) !== K); // the other side can't checkmate with a lone king
@@ -112,19 +112,44 @@ function outOfTime(side) {
 }
 setInterval(() => { if (clock && !over && lesson < 0) drawClocks(); }, 100);
 
-// ---------- premoves: during the computer's turn, line up your next move ----------
-let pre = null, prePick = -1, preTargets = [];
-const canPremove = () => lesson < 0 && solo() && !over && g.turn === -me;
-function premoveTap(s) {
-  if (prePick >= 0 && preTargets.includes(s)) { pre = [prePick, s]; prePick = -1; preTargets = []; view.lift(null); return refresh('Premove set: it plays the moment the computer moves. Tap anywhere else to cancel it.'); }
-  if (g.b[s] * me > 0 && s !== prePick) { prePick = s; pre = null; preTargets = E.reach(g, s, me); view.lift(s); return refresh(`Premove: tap where your ${pieceName(g.b[s]).toLowerCase()} should go next.`); }
-  const had = pre || prePick >= 0; pre = null; prePick = -1; preTargets = []; view.lift(null); refresh(had ? 'Premove cancelled.' : '');
+// ---------- premoves: during the computer's turn, line up your next moves ----------
+// pre: the queue, each [from, to]. The board shows the pieces where the queue would take them. landing: the computer's
+// move is on its way to its square. Premoves still count then, but the board shows the real position.
+let pre = [], prePick = -1, preTargets = [], landing = false;
+const canPremove = () => lesson < 0 && looking < 0 && solo() && !over && (g.turn === -me || landing);
+const planned = () => pre.reduce((x, m) => E.ahead(x, m, me), g); // the position once the whole queue has played
+function dropPre() { prePick = -1; preTargets = []; if (pre.length) { pre = []; view.setBoard(g.b); } }
+function pickPre(s) {
+  const x = planned(); prePick = s >= 0 && x.b[s] * me > 0 ? s : -1;
+  preTargets = prePick < 0 ? [] : E.reach(x, s, me).map(t => ({ s: t, take: !!x.b[t] }));
+  view.lift(prePick < 0 || (landing && pre.length) ? null : s);
 }
+function addPremove(f, t) {
+  pre.push([f, t]); pickPre(-1); if (!landing) view.setBoard(planned().b); refresh();
+}
+function premoveTap(s) {
+  if (prePick >= 0 && preTargets.some(t => t.s === s)) return addPremove(prePick, s);
+  if (planned().b[s] * me > 0 && s !== prePick) { pickPre(s); return refresh(`Premove: tap where your ${pieceName(planned().b[s]).toLowerCase()} should go next.`); }
+  if (prePick >= 0) { pickPre(-1); return refresh(); }
+  if (pre.length) return cancelPre();
+  wipe(); refresh();
+}
+function cancelPre() { const n = pre.length; dropPre(); view.lift(null); refresh(n > 1 ? 'Premoves cancelled.' : 'Premove cancelled.'); }
 function firePremove() {
-  const [f, t] = pre; pre = null; prePick = -1; preTargets = [];
-  const ms = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
-  if (ms.length) return commit(ms.find(m => promo(m) === Q) ?? ms[0]);
-  refresh('Your premove isn’t a legal move now, so it was cancelled.');
+  const [f, t] = pre[0], ms = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
+  if (ms.length) { pre.shift(); return commit(ms.find(m => promo(m) === Q) ?? ms[0]); }
+  const n = pre.length; dropPre(); refresh(n > 1 ? 'Your next premove isn’t legal now, so your premoves were cancelled.' : 'Your premove isn’t a legal move now, so it was cancelled.');
+}
+
+// ---------- planning: arrows and marked squares, drawn with the right mouse button, or with any finger after pressing Draw ----------
+let arrows = [], spots = [], drawing = false;
+function wipe() { arrows = []; spots = []; view.plan(arrows, spots); }
+const same = ([a, b], [c, d]) => a === c && b === d;
+// Drawing something twice takes it away again.
+function draw(f, t) {
+  if (f === t) spots = spots.includes(f) ? spots.filter(s => s !== f) : [...spots, f];
+  else arrows = arrows.some(a => same(a, [f, t])) ? arrows.filter(a => !same(a, [f, t])) : [...arrows, [f, t]];
+  view.plan(arrows, spots);
 }
 
 // ---------- tutorial ----------
@@ -136,11 +161,11 @@ const LESSONS = [
 ];
 function startLesson(i) {
   if (lesson < 0) { if (looking >= 0) live(); engine.stop(); stash = { g, past, last, over, clock: packClock(), me, swapped, counted }; } // the game waits while you learn
-  epoch++; lesson = i; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; clear();
-  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; pre = null; prePick = -1; preTargets = []; $('next').classList.remove('go'); $('next').textContent = i + 1 < LESSONS.length ? 'Next' : 'Finish'; face(); view.setBoard(g.b); showEnd(false); refresh(); layout();
+  epoch++; lesson = i; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; clear(); wipe();
+  g = begin(E.fromFEN(LESSONS[i].fen)); clock = null; dropPre(); $('next').classList.remove('go'); $('next').textContent = i + 1 < LESSONS.length ? 'Next' : 'Finish'; face(); view.setBoard(g.b); showEnd(false); refresh(); layout();
 }
 function leaveLesson() {
-  epoch++; lesson = -1; busy = false; hint = null; cursor = -1; clear(); $('next').classList.remove('go');
+  epoch++; lesson = -1; busy = false; hint = null; cursor = -1; clear(); wipe(); $('next').classList.remove('go');
   ({ g, past, last, over, me, swapped, counted } = stash); clock = stash.clock && { ...stash.clock, since: performance.now() }; stash = null;
   face(); view.setBoard(g.b); showEnd(!!over); refresh(); layout(); if (!over && !human()) computer();
 }
@@ -151,7 +176,7 @@ const boardAt = i => i < past.length ? past[i].g : g;
 function lookAt(i) {
   if (lesson >= 0 || !past.length) return;
   if (i >= past.length) return looking >= 0 ? live() : undefined;
-  looking = Math.max(0, i); hint = null; pre = null; prePick = -1; preTargets = []; clear(); view.setBoard(boardAt(looking).b); refresh();
+  looking = Math.max(0, i); hint = null; dropPre(); clear(); wipe(); view.setBoard(boardAt(looking).b); refresh();
 }
 // The game the Moves page lists: the one on the board, or the last finished one if no move has been played yet.
 function listed() {
@@ -160,10 +185,10 @@ function listed() {
 }
 // Puts the last finished game back on the board, as it was when it ended.
 function reopen(x) {
-  epoch++; engine.stop(); ({ g, past, last, over, me, clock } = x); opt.foe = x.foe; busy = false; swapped = false; counted = true; hint = null; pre = null; prePick = -1; preTargets = [];
-  clear(); face(); endText(); showEnd(true); layout(); save();
+  epoch++; engine.stop(); ({ g, past, last, over, me, clock } = x); opt.foe = x.foe; busy = false; swapped = false; counted = true; hint = null; dropPre();
+  clear(); wipe(); face(); endText(); showEnd(true); layout(); save();
 }
-function live() { looking = -1; clear(); view.setBoard(g.b); refresh(); }
+function live() { looking = -1; clear(); wipe(); view.setBoard(g.b); refresh(); }
 const now = () => looking >= 0 ? looking : past.length;
 // The game in the format chess programs read. They call this board Capablanca chess, the Unicorn A and the Dragon C.
 function pgn({ g, past, over, me, foe, on } = listed()) {
@@ -214,13 +239,14 @@ function refresh(msg, warn = false) {
     drawPlayers(); drawClocks(); return buttons(false);
   }
   const check = !over && E.inCheck(g.b, g.turn) ? E.kingAt(g.b, g.turn) : -1, mine = human();
-  view.show({ picked, targets, last, hint, check, cursor, pre: pre || (prePick >= 0 ? [prePick] : null), preTargets });
+  view.show({ picked, targets, last, hint, check, cursor, pre: [...new Set([...pre.flat(), ...(prePick >= 0 ? [prePick] : [])])], preTargets });
   let t, s = '';
   if (lesson >= 0) { t = `Lesson ${lesson + 1} of ${LESSONS.length}`; s = LESSONS[lesson].say; }
   else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'To look back over the game, open Moves in the menu.'; }
   else {
     t = opt.foe === FRIEND ? `${SIDE[g.turn]} to move` : mine ? 'Your move' : 'Computer is thinking…';
-    if (picked >= 0) {
+    if (drawing && !(check >= 0 && mine)) s = 'Drag an arrow or tap a square. Press Draw to stop.';
+    else if (picked >= 0) {
       const p = g.b[picked];
       s = `${pieceName(p)}: ${Math.abs(p) === P ? 'steps forward one, or two at first, and captures diagonally' : HOW[Math.abs(p)]}.`; // at most two lines on a phone
       if (!targets.length) s = `${pieceName(p)}: it can’t move right now.`;
@@ -228,7 +254,7 @@ function refresh(msg, warn = false) {
     } else if (check >= 0 && mine) s = 'Check! Move your king, block the attack, or capture the attacker.';
     else if (g.half >= 80) s = `It’s a draw after ${Math.ceil((100 - g.half) / 2)} more moves each without a capture or a pawn move.`;
     else if (mine) s = 'Tap a piece to see where it can go.';
-    else if (canPremove()) s = 'You can line up your next move now: tap a piece, then a square.';
+    else if (canPremove()) s = pre.length ? `${pre.length === 1 ? 'Premove' : `${pre.length} premoves`} set. Tap an empty square to cancel.` : 'You can line up your next moves now: tap a piece, then a square.';
   }
   $('turn').textContent = t; $('say').textContent = msg || s;
   $('say').classList.toggle('alert', warn || (!msg && picked < 0 && check >= 0 && mine));
@@ -240,7 +266,7 @@ function buttons(mine) {
   $('tip').disabled = busy || !!over || !mine || !!clock;
   for (const b of [$('undo'), $('tip')]) b.title = clock ? 'Not in timed games' : '';
   $('quit').disabled = !!over || !past.length;
-  const learning = lesson >= 0; $('tools').hidden = learning || looking >= 0 || !$('end').hidden; $('lessonbar').hidden = !learning;
+  const learning = lesson >= 0; $('tools').hidden = learning || looking >= 0 || !$('end').hidden; if (over || $('tools').hidden) drawing = false; $('drawB').setAttribute('aria-pressed', drawing); $('lessonbar').hidden = !learning;
   for (const id of ['plTop', 'plBot']) $(id).hidden = learning;
   $('lookbar').hidden = looking < 0; document.body.classList.toggle('looking', looking >= 0);
   document.body.classList.toggle('plain', learning);
@@ -264,11 +290,11 @@ function select(s) {
 function tap(s) {
   if (looking >= 0) return live();
   if (over || s < 0) return;
-  if (!human()) { if (canPremove()) premoveTap(s); return; }
-  if (busy) return;
+  if (canPremove()) return premoveTap(s);
+  if (busy || !human()) return;
   if (picked >= 0 && targets.some(t => t.s === s)) return attempt(picked, s);
   if (g.b[s] * g.turn > 0) { if (s === picked) { clear(); return refresh(); } return select(s); }
-  const had = picked >= 0; clear();
+  const had = picked >= 0; clear(); if (!had && !g.b[s]) wipe();
   refresh(had || !g.b[s] ? '' : `${SIDE[g.turn]} moves now. Tap one of ${opt.foe === FRIEND || lesson >= 0 ? 'those' : 'your'} pieces.`);
 }
 
@@ -290,17 +316,20 @@ async function attempt(f, t) {
     m = options.find(x => promo(x) === p);
     if (!m) { view.lift(f); return refresh('The pawn stays put. Tap a square to try again.'); }
   }
+  wipe();
   commit(m);
 }
 async function commit(m) {
   if (looking >= 0) live();
   const my = epoch, side = g.turn, p = g.b[from(m)], cap = E.takenAt(m, side), taken = g.b[cap], castle = flag(m) === CASTLE;
-  busy = true; const s = step(g, m, last); past.push(s.past); g = s.n; last = [from(m), to(m)]; picked = -1; targets = []; hint = null;
+  if (pre.length && side !== me) view.setBoard(g.b); // show the real position again before the computer's move
+  busy = true; landing = lesson < 0 && solo() && side !== me; const s = step(g, m, last); past.push(s.past); g = s.n; last = [from(m), to(m)]; picked = -1; targets = []; hint = null;
   punch(side); over = lesson < 0 ? E.result(g) : null; if (over) stopClock(); save();
   view.lift(null); view.show({ last }); if (lesson < 0) { drawPlayers(); drawClocks(); }
   const check = E.inCheck(g.b, g.turn);
   const live = castle ? `${SIDE[side]} castles.` : `${SIDE[side]} ${pieceName(p)} to ${E.name(to(m))}${taken ? `, capturing the ${pieceName(taken)}` : ''}${promo(m) ? `, becoming a ${NAMES[promo(m)]}` : ''}.`;
   await view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: taken ? cap : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => { sound(castle ? 'castle' : hit ? 'take' : 'move'); if (promo(m) && !over) sound('promote'); });
+  landing = false;
   if (my !== epoch) return;
   $('live').textContent = live + (check ? ' Check!' : ''); busy = false;
   if (lesson >= 0) return afterLesson(taken);
@@ -308,10 +337,12 @@ async function commit(m) {
   refresh();
   if (over) return finish();
   if (check) sound('check');
-  if (!human()) computer(); else if (pre) firePremove(); else if (prePick >= 0) { prePick = -1; preTargets = []; refresh(); }
+  if (!human()) return computer();
+  if (pre.length) return firePremove();
+  if (prePick >= 0) { const s = prePick; pickPre(-1); if (g.b[s] * me > 0) select(s); } // a piece picked for a premove stays picked for the real move
 }
 async function computer() {
-  const my = epoch; busy = true; refresh();
+  const my = epoch; busy = true; if (pre.length) view.setBoard(planned().b); if (prePick >= 0) pickPre(prePick); refresh();
   // With a clock, the built-in engine spends a share of its remaining time.
   const ms = clock ? Math.max(150, Math.min(timeLeft(g.turn) / 30 + clock.inc * .7, level(opt.foe).ai.ms)) : 0;
   const [m] = await Promise.all([bestMove(opt.foe, ms), new Promise(r => setTimeout(r, clock ? 100 : 450))]);
@@ -354,14 +385,14 @@ function finish() {
 }
 function giveUp(winner, why) {
   if (over || lesson >= 0) return;
-  epoch++; engine.stop(); busy = false; pre = null; prePick = -1; preTargets = []; hint = null; if (looking >= 0) live(); clear(); view.setBoard(g.b);
+  epoch++; engine.stop(); busy = false; dropPre(); hint = null; if (looking >= 0) live(); clear(); view.setBoard(g.b);
   over = { winner, why }; stopClock(); refresh(); finish();
 }
 
 // ---------- menus ----------
 function start() {
   if (strong === false && opt.foe > TOP_BUILT_IN) opt.foe = TOP_BUILT_IN; // Play again, after a save from a stronger setup
-  epoch++; engine.stop(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; pre = null; prePick = -1; preTargets = []; clear();
+  epoch++; engine.stop(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; dropPre(); clear(); wipe();
   me = !solo() || opt.side === 'w' ? 1 : opt.side === 'b' ? -1 : Math.random() < .5 ? 1 : -1; swapped = false; counted = false;
   g = begin(E.newGame({ shuffle: opt.shuffle })); newClock(); face(); view.setBoard(g.b); showEnd(false); save(); refresh(); layout();
   if (!human()) computer();
@@ -369,7 +400,7 @@ function start() {
 function undo() {
   if (busy || clock || lesson >= 0 || !(solo() ? past.some(e => e.g.turn === me) : past.length)) return;
   looking = -1; let e; do { e = past.pop(); } while (solo() && e.g.turn !== me);
-  epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); face(); view.setBoard(g.b); showEnd(false); refresh(); layout(); save();
+  epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); wipe(); face(); view.setBoard(g.b); showEnd(false); refresh(); layout(); save();
 }
 async function help() {
   if (busy || over || clock || lesson >= 0 || !human()) return;
@@ -475,6 +506,7 @@ $('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = 
 $('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = live;
 $('logB').onclick = openLog; $('logBack').onclick = () => $('log').close();
 $('viewB').onclick = () => { opt.view = opt.view === '2d' ? '3d' : '2d'; look(); drawPlayers(); if (picked >= 0) view.lift(picked); save(); };
+$('drawB').onclick = () => { drawing = !drawing; clear(); pickPre(-1); refresh(); };
 $('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
 $('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
 $('quit').onclick = () => {
@@ -523,38 +555,57 @@ function showRules() { guide(); $('rules').showModal(); }
 
 // ---------- touch, mouse, keyboard ----------
 const cv = $('board'); let down = null;
-const wants = s => picked >= 0 && targets.some(t => t.s === s);
+// The piece in hand and where it may go: for the move being played, or for a premove.
+const inHand = () => canPremove() ? prePick : busy || looking >= 0 ? -1 : picked;
+const wants = s => (canPremove() ? preTargets : targets).some(t => t.s === s);
+const mayPick = s => s >= 0 && looking < 0 && !over && (canPremove() ? planned().b[s] * me > 0 : !busy && human() && g.b[s] * g.turn > 0);
+cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  if (e.button || down) return; const s = view.pick(e.clientX, e.clientY, wants);
-  cursor = -1; down = { id: e.pointerId, x: e.clientX, y: e.clientY, s, drag: false }; cv.setPointerCapture(e.pointerId);
-  if (looking < 0 && !busy && !over && human() && s >= 0 && g.b[s] * g.turn > 0 && s !== picked) { select(s); down.fresh = true; }
+  const ink = e.button === 2 || (drawing && !e.button);
+  if ((e.button && !ink) || down) return; const s = view.pick(e.clientX, e.clientY, ink ? undefined : wants);
+  cursor = -1; down = { id: e.pointerId, x: e.clientX, y: e.clientY, s, to: s, drag: false, ink, right: e.button === 2 }; cv.setPointerCapture(e.pointerId);
+  if (!ink && mayPick(s) && s !== inHand() && !wants(s)) { if (canPremove()) premoveTap(s); else select(s); down.fresh = true; }
 });
 cv.addEventListener('pointermove', e => {
-  if (!down) { if (e.pointerType === 'mouse') { const s = view.pick(e.clientX, e.clientY, wants); cv.style.cursor = looking < 0 && !busy && !over && human() && s >= 0 && (g.b[s] * g.turn > 0 || wants(s)) ? 'pointer' : ''; } return; }
-  if (e.pointerId !== down.id || busy || picked < 0 || down.s !== picked) return;
+  if (!down) { if (e.pointerType === 'mouse') { const s = view.pick(e.clientX, e.clientY, wants); cv.style.cursor = drawing ? 'crosshair' : s >= 0 && (mayPick(s) || (inHand() >= 0 && wants(s))) ? 'pointer' : ''; } return; }
+  if (e.pointerId !== down.id) return;
+  if (down.ink) { // the arrow follows the finger
+    const t = view.pick(e.clientX, e.clientY); if (t === down.to || down.s < 0) return; down.to = t;
+    return view.plan(t >= 0 && t !== down.s ? [...arrows, [down.s, t]] : arrows, spots);
+  }
+  const h = inHand(); if (h < 0 || down.s !== h) return;
   if (!down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.drag = true;
   if (down.drag) view.drag(e.clientX, e.clientY);
 });
 cv.addEventListener('pointerup', e => {
   if (!down || e.pointerId !== down.id) return; const d = down; down = null;
-  if (d.drag) { const h = picked; view.lift(h); const t = targetAt(e.clientX, e.clientY); if (t >= 0) attempt(h, t); else refresh(); }
-  else if (!d.fresh) tap(d.s);
+  if (d.ink) {
+    const t = view.pick(e.clientX, e.clientY);
+    if (d.s < 0 || t < 0) return view.plan(arrows, spots);
+    return d.right && t === d.s && pre.length ? cancelPre() : draw(d.s, t); // a right click cancels premoves first
+  }
+  if (!d.drag) { if (!d.fresh) tap(d.s); return; }
+  const h = inHand(); if (h < 0 || h !== d.s) return;
+  view.lift(h);
+  if (!canPremove()) { const t = nearest(targets.map(t => t.s), e); return t >= 0 ? attempt(h, t) : refresh(); }
+  // Dropping a premove on one of your own pieces means: take back there if it gets captured.
+  const t = nearest([h, ...E.reach(planned(), h, me, true)], e); if (t >= 0 && t !== h) addPremove(h, t); else refresh();
 });
-cv.addEventListener('pointercancel', () => { down = null; if (picked >= 0) view.lift(picked); });
+cv.addEventListener('pointercancel', () => { const d = down; down = null; if (d?.ink) view.plan(arrows, spots); else if (inHand() >= 0) view.lift(inHand()); });
 const cell = () => { const a = view.screen(0), b = view.screen(1); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 // When dropping a dragged piece, take the nearest allowed square.
-function targetAt(x, y) { let best = -1, near = cell() * .75; for (const t of targets) { const [a, b] = view.screen(t.s), d = Math.hypot(a - x, b - y); if (d < near) { near = d; best = t.s; } } return best; }
+function nearest(list, { clientX: x, clientY: y }) { let best = -1, near = cell() * .75; for (const s of list) { const [a, b] = view.screen(s), d = Math.hypot(a - x, b - y); if (d < near) { near = d; best = s; } } return best; }
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (step) {
     e.preventDefault(); cv.focus();
     const k = upside ? -1 : 1, x = cursor < 0 ? 4 : E.X(cursor) + k * step[0], y = cursor < 0 ? (upside ? 6 : 1) : E.Y(cursor) + k * step[1];
-    cursor = E.at(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))); const p = g.b[cursor];
+    cursor = E.at(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))); const p = (canPremove() ? planned() : g).b[cursor];
     refresh($('say').classList.contains('alert') ? $('say').textContent : '');
     $('live').textContent = `${E.name(cursor)}, ${p ? SIDE[Math.sign(p)] + ' ' + pieceName(p) : 'empty'}${wants(cursor) ? ', you can move here' : ''}`;
   } else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === cv) { e.preventDefault(); tap(cursor); }
-  else if (e.key === 'Escape') { if (looking >= 0) return live(); clear(); pre = null; prePick = -1; preTargets = []; refresh(); } else if (e.key === 'u') undo(); else if (e.key === 'h') help(); else if (e.key === 'f' && lesson < 0) $('turnB').click(); else if (e.key === '[') lookAt(now() - 1); else if (e.key === ']') lookAt(now() + 1);
+  else if (e.key === 'Escape') { if (looking >= 0) return live(); clear(); dropPre(); wipe(); refresh(); } else if (e.key === 'u') undo(); else if (e.key === 'h') help(); else if (e.key === 'f' && lesson < 0) $('turnB').click(); else if (e.key === '[') lookAt(now() - 1); else if (e.key === ']') lookAt(now() + 1);
 });
 
 // ---------- layout ----------
@@ -608,4 +659,4 @@ if (saved.game?.b?.length === S) {
   if (saved.clock) clock = { ...saved.clock, since: performance.now() }; // the clock pauses while the game is closed
   refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer();
 } else { view.setBoard(g.b); refresh(); layout(); openMenu(); }
-window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };
+window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, plan: () => ({ arrows, spots, drawing }), strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };

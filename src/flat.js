@@ -1,7 +1,7 @@
 // A plain 2D board for phones whose graphics chip can't run WebGL 2. It offers the same functions as scene.js,
 // seen from above, and draws with the canvas.
 import { game as E } from './rules.js';
-import { theme as themeOf, MARKS2D, DOT, RING } from './themes.js';
+import { theme as themeOf, MARKS2D, DOT, RING, ARROW, arrow } from './themes.js';
 import { pieceURL as iconURL } from './pieces2d.js';
 
 const { W, H, S } = E;
@@ -11,7 +11,7 @@ export function makeFlat(canvas) {
   const pics = {};
   for (let p = 1; p <= 8; p++) for (const q of [p, -p]) { const im = pics[q] = new Image(); im.onload = () => dirty(); im.src = iconURL(q); }
   const pieces = new Map(); // square: { p, x, z, k }, where k is how much bigger than normal it is drawn
-  let turned = false, colors = themeOf(), marks = [], held = null, k = 1, cx = 0, cy = 0, queued = false;
+  let turned = false, colors = themeOf(), marks = [], arrows = [], spots = [], held = null, k = 1, cx = 0, cy = 0, queued = false;
   const place = s => { const t = turned ? -1 : 1; return [t * (s % W - (W - 1) / 2), t * ((H - 1) / 2 - ((s / W) | 0))]; };
   const screenAt = (x, z) => [cx + x * k, cy + z * k], screen = s => screenAt(...place(s));
   const piece = (s, p) => { const [x, z] = place(s); return { p, x, z, k: 1 }; };
@@ -24,7 +24,7 @@ export function makeFlat(canvas) {
     // Squares end on whole pixels, so no line shows between them.
     const px = k * r, snap = v => Math.round(v * px) / px, square = (x, z) => { const a = snap(x - .5), b = snap(z - .5); ctx.fillRect(a, b, snap(x + .5) - a, snap(z + .5) - b); };
     for (let s = 0; s < S; s++) { const [x, z] = place(s); ctx.fillStyle = (s % W + ((s / W) | 0)) & 1 ? colors.light : colors.dark; square(x, z); }
-    for (const [s, kind, color] of marks) {
+    for (const [s, kind, color] of [...marks, ...spots.map(s => [s, 'square', 'spot'])]) {
       const [x, z] = place(s); [ctx.fillStyle, ctx.globalAlpha] = MARKS2D[color];
       if (kind === 'square') { square(x, z); continue; }
       ctx.beginPath(); ctx.arc(x, z, kind === 'dot' ? DOT : RING[1], 0, 7); if (kind === 'ring') ctx.arc(x, z, RING[0], 7, 0, true); ctx.fill('evenodd');
@@ -32,6 +32,9 @@ export function makeFlat(canvas) {
     ctx.globalAlpha = 1;
     const all = [...pieces.values()].filter(o => o !== held); if (held) all.push(held);
     for (const o of all) { const im = pics[o.p], z = o.k; if (im.complete && im.naturalWidth) ctx.drawImage(im, o.x - z / 2, o.z - z / 2, z, z); }
+    [ctx.fillStyle, ctx.globalAlpha] = ARROW;
+    for (const [f, t] of arrows) { ctx.beginPath(); for (const p of arrow(place(f), place(t))) ctx.lineTo(...p); ctx.fill(); }
+    ctx.globalAlpha = 1;
   }
   const tween = (ms, fn) => new Promise(done => {
     if (still.matches) ms = 1; const start = performance.now();
@@ -68,7 +71,7 @@ export function makeFlat(canvas) {
     k = Math.min((box.r - box.l) / W, (box.b - box.t) / H); cx = (box.l + box.r) / 2; cy = (box.t + box.b) / 2; dirty();
   }
   function show({ picked = -1, targets = [], last, hint, check = -1, cursor = -1, pre, preTargets = [] }) {
-    marks = [...(last || []).map(s => [s, 'square', 'last']), ...(pre || []).map(s => [s, 'square', 'pre']), ...preTargets.map(s => [s, 'dot', 'predot'])];
+    marks = [...(last || []).map(s => [s, 'square', 'last']), ...(pre || []).map(s => [s, 'square', 'pre']), ...preTargets.map(t => [t.s, t.take ? 'ring' : 'dot', 'predot'])];
     if (check >= 0) marks.push([check, 'square', 'check']);
     for (const s of hint || []) marks.push([s, 'square', 'hint']);
     if (picked >= 0) marks.push([picked, 'square', 'pick']);
@@ -76,5 +79,6 @@ export function makeFlat(canvas) {
     if (cursor >= 0) marks.push([cursor, 'ring', 'cursor']);
     dirty();
   }
-  return { only2d: true, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setStyle() {}, setTheme, setTurned, iconURL };
+  function plan(a, s) { arrows = a; spots = s; dirty(); }
+  return { only2d: true, plan, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setStyle() {}, setTheme, setTurned, iconURL };
 }
