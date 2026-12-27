@@ -21,10 +21,7 @@ shot() { echo "$1: $(adb shell dumpsys window | grep mCurrentFocus)"; adb exec-o
 sleep 2; shot 1-after-tap
 tap Settings; sleep 3; shot 2-settings
 tap 'Allow from this source'; sleep 2; shot 3-allowed
-adb shell dumpsys package com.varunchopra.fourfoldchess | grep -i request_install; adb shell appops get com.varunchopra.fourfoldchess REQUEST_INSTALL_PACKAGES
-adb shell input keyevent 4; sleep 3; shot 4-back
-if adb shell dumpsys window | grep mCurrentFocus | grep -qi settings; then echo still in settings; tap 'Navigate up|Back'; sleep 3; shot 4a-up; fi
-tap 'Update|Install' || { adb shell am start -n com.varunchopra.fourfoldchess/.MainActivity; sleep 20; shot 4b; }
+tap 'Update|Install' || { adb shell am start -n com.varunchopra.fourfoldchess/.MainActivity; sleep 15; shot 4b; }
 sleep 12; shot 5-updated
 tap Open; sleep 15; shot 6-opened
 adb shell dumpsys package com.varunchopra.fourfoldchess | grep -E 'versionCode|versionName|lastUpdate' | tee out/version.txt

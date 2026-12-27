@@ -41,5 +41,5 @@ jobs:
         with: { name: shots-android, path: out }
       - if: always()
         run: |
-          cd out; montage *.png -tile 8x -geometry 340x755+4+4 m.jpg; echo "B64 m.jpg"; base64 m.jpg; echo B64END
+          sudo apt-get install -y imagemagick ffmpeg >/dev/null; cd out; montage *.png -tile 8x -geometry 340x755+4+4 m.jpg; echo "B64 m.jpg"; base64 m.jpg; echo B64END
           ffmpeg -v error -i v.mp4 -c:v libx264 -crf 20 -preset slow -r 30 -pix_fmt yuv420p w.mp4; ls -la; echo "B64 w.mp4"; base64 w.mp4; echo B64END; cat log.txt
