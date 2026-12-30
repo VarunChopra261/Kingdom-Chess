@@ -69,6 +69,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - Your wins, draws and losses against each level
 - Resign, or agree a draw with a friend, and copy the moves in the format other chess programs read
 - Computer opponent with a rating slider: 15 levels from 250 to 2800 Elo, then Max. Or two players on one device. From 1600 up you play [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish), a strong open-source engine. The ratings are approximate: they come from matches between the levels and from Fairy-Stockfish’s own scale, not from games against people
+- A second engine to switch to, the **Kingdom Engine** (preview): made for this board, it always plays its best and beat Fairy-Stockfish at Max in test matches. Pick it under **Menu › Engine**
 - Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
 - Premoves: while the computer is thinking, line up as many moves as you like. Each plays as soon as the computer has moved, if it's still legal; if one isn't, the rest are cancelled. Drag a piece onto one of your own to take back there if it's captured. Tap an empty square, right-click or press Escape to cancel them
 - Arrows and marked squares to plan with, on your turn or the computer's: press **Draw** and drag or tap, or use the right mouse button. Undo takes away the last one. A left click, or a tap once Draw is off, clears them all, and so does your next move
@@ -88,7 +89,7 @@ bash scripts/check.sh   # every check CI runs
 
 The web game has no build step. It needs a web server because it uses JavaScript modules.
 
-Fairy-Stockfish needs shared memory, which browsers allow only on pages sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The desktop app, the Android app and `npm start` (through `serve.json`) send them. Anywhere else, the built-in engine plays and the slider ends at 1600, and the menu says so.
+Fairy-Stockfish needs shared memory, which browsers allow only on pages sent with two headers (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). The desktop app, the Android app and `npm start` (through `serve.json`) send them. Anywhere else, the built-in engine plays and the slider ends at 1600, and the menu says so. The Kingdom Engine doesn't need them. It needs WebAssembly SIMD, which browsers have had since 2021 (Safari since 2023); where it can't start, the standard engine takes over and the game says so.
 
 ## Code
 
@@ -98,6 +99,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/ai.js`, `src/worker.js` | Built-in computer player: alpha-beta search in a web worker. It plays the levels up to 1400, and 1600 when Fairy-Stockfish can't run |
 | `src/levels.js` | The computer's levels: their ratings and engine settings |
 | `src/engine.js` | Talks to Fairy-Stockfish in `vendor/fsf/` over UCI, the text protocol chess engines use |
+| `src/kingdom.js`, `src/kingdom-worker.js` | Run the Kingdom Engine in `vendor/kingdom/` in its own web worker |
 | `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). |
 | `src/flat.js` | A plain 2D board for devices that can't run the 3D one |
 | `src/pieces2d.js` | The flat pieces of the 2D board, drawn as SVG |
@@ -116,7 +118,7 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `assets/logo/` | The logo: full, stacked, symbol, dark-background and one-colour versions, and the app icon |
 | `tools/make-logo.py` | Draws the logo, the app icons and the Android launch screen |
 | `tools/build-www.js` | Copies the game into `www/` for both apps |
-| `vendor/` | three.js, the Fredoka font and Fairy-Stockfish, bundled so the apps work offline |
+| `vendor/` | three.js, the Fredoka font, Fairy-Stockfish and the Kingdom Engine, bundled so the apps work offline |
 | `.github/workflows/release.yml` | Builds every installer and publishes a release on each change to the game |
 | `scripts/check.sh` | Every fast check; CI and the Claude Code stop hook run it |
 | `CLAUDE.md`, `.claude/`, `REVIEW.md` | Instructions, safety rules, a stop hook and a verify skill for Claude Code |
@@ -127,10 +129,12 @@ The Classic pieces, the island and the scenery are sculpted with [Sculta](https:
 
 `npm test` checks the move generator against published perft counts, which count every possible sequence of moves a few turns deep. It matches ordinary chess on five standard test positions, and Capablanca chess from the starting position. That covers castling, en passant, promotion and pins.
 
-`npm test` also runs Fairy-Stockfish on random positions and checks that it counts the same moves as the game's own rules, so the engine and the game always agree on what is legal.
+`npm test` also runs Fairy-Stockfish on random positions and checks that it counts the same moves as the game's own rules, so the engine and the game always agree on what is legal. The Kingdom Engine gets the same check, plays whole games, and must keep to its time.
 
 `npm run selfplay` plays the computer against itself to check that games finish and that neither colour wins far more often.
 
 ## Licences
 
 Fairy-Stockfish is free software under the GNU General Public License version 3. Its files, licence, authors and source links are in `vendor/fsf/`. Anyone who shares an app with the engine inside must also share its licence and a way to get its source code.
+
+The Kingdom Engine in `vendor/kingdom/` is the owner's own work and shares no code or data with Fairy-Stockfish.

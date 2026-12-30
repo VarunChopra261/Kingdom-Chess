@@ -119,6 +119,7 @@ fieldset{border:0;margin:14px 0 0;padding:0}legend{padding:0 0 6px;font-weight:6
 .seg input:checked+span{background:var(--violet);color:#fff}.seg input:checked+span small{color:#ece6ff}.seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 .seg input:disabled+span{opacity:.45}.foes span{grid-template-columns:auto 1fr;column-gap:8px;align-items:center;padding:6px 10px}.foes img{width:40px;height:40px;object-fit:contain;grid-row:span 2}.foes span:not(:has(small)) img{grid-row:auto}
 /* The rating: a big number between two step buttons, and a slider with a stop for each level. */
+.seg b{font-weight:600}.tag{display:inline-block;font-style:normal;font-size:12px;line-height:1;padding:3px 7px;border-radius:8px;background:var(--sun);color:#1d1747;vertical-align:1px}
 #level{background:var(--tint);border-radius:18px;padding:12px 14px 10px;margin-top:10px}#level legend{float:left;width:100%;text-align:center;padding:0;color:var(--soft)}#eloTop{clear:both;display:flex;align-items:center;justify-content:center;gap:10px}
 #eloTop img{width:56px;height:56px;object-fit:contain}#eloTop div{width:118px;flex:0 1 auto}#eloN{display:block;font-size:36px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}#eloT{display:block;font-size:15px;color:var(--soft)}
 #eloTop button{width:48px;min-height:48px;padding:0;font-size:26px;line-height:1;background:var(--card);flex:none}#eloLo{margin-right:auto}#eloHi{margin-left:auto}
@@ -155,6 +156,9 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <h3 id="newT">New game</h3>
 <fieldset><legend>Play against</legend><div class="seg foes">
 <label><input type="radio" name="foe" value="1"><span><img data-pic="-5" alt="">The computer</span></label><label><input type="radio" name="foe" value="0"><span><img data-pic="6" alt="">A friend<small>On this device</small></span></label></div></fieldset>
+<fieldset id="engineF"><legend>Engine</legend><div class="seg">
+<label><input type="radio" name="engine" value="standard"><span>Standard<small>From beginner to Max</small></span></label><label><input type="radio" name="engine" value="kingdom"><span><b>Kingdom Engine <i class="tag">Preview</i></b><small>Stronger than Standard</small></span></label></div>
+<p class="small note" id="kingdomNote" hidden></p></fieldset>
 <fieldset id="level"><legend id="eloL">Computer’s rating (Elo)</legend>
 <div id="eloTop"><button type="button" id="eloLo" aria-label="Easier">−</button><img id="eloP" alt=""><div aria-hidden="true"><b id="eloN"></b><small id="eloT"></small></div><button type="button" id="eloHi" aria-label="Harder">+</button></div>
 <input type="range" id="elo" min="0" max="14" step="1" aria-labelledby="eloL"><div id="eloEnds" aria-hidden="true"><span>250</span><span id="eloEnd">Max</span></div>
