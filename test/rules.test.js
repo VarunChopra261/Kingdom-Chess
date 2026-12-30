@@ -82,7 +82,8 @@ test('play never changes the old position', () => {
 });
 test('computer finds mate in one and only plays legal moves', () => {
   const mate = E.fromFEN('k9/pp8/10/10/10/10/10/K3D5 w - - 0 1');
-  for (const opt of [level(1400).ai, BEST]) assert.equal(E.result(E.play(mate, choose(mate, opt))).why, 'mate');
+  // Level 1400 makes a random move one time in a hundred on purpose; the fixed .5 keeps that out of this check.
+  for (const opt of [level(1400).ai, BEST]) assert.equal(E.result(E.play(mate, choose(mate, opt, () => .5))).why, 'mate');
   for (const n0 of [0, 1]) {
     let g = E.newGame({ shuffle: n0 === 1 }), n = 0;
     while (!E.result(g) && n++ < 40) { const m = choose(g, { depth: n0 + 1, noise: 30, ms: 100, slip: .2 }); assert.ok(E.legal(g, g.turn).includes(m)); g = E.play(g, m); }
