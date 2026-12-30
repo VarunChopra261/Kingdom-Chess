@@ -28,8 +28,13 @@ export const LEVELS = [
   { id: 2800, name: 'Grandmaster', face: D, ai: BEST, elo: 2800, ms: 2000 },
   { id: MAX, name: 'Full strength', face: Q, ai: { ...BEST, ms: 3000 }, elo: null, ms: 2000 },
 ];
-export const level = id => LEVELS.find(l => l.id === id) || LEVELS[2];
-export const label = id => id === MAX ? 'Max' : String(id);
+// The Kingdom Engine (src/kingdom.js), a separate opponent, has the same levels. Each was set by matches to play about as well
+// as the standard level with the same number; at Max it is stronger. The engine itself knows how to play at a rating.
+// Saves and records tell the two apart by the id: a Kingdom Engine level's is KINGDOM above its rating.
+export const KINGDOM = 10000, KINGDOM_LEVELS = LEVELS.map(l => ({ ...l, id: KINGDOM + l.id, elo: l.id === MAX ? null : l.id, ms: l.ms || 900 }));
+export const isKingdom = id => id > KINGDOM, rating = id => isKingdom(id) ? id - KINGDOM : id;
+export const level = id => [...LEVELS, ...KINGDOM_LEVELS].find(l => l.id === id) || LEVELS[2];
+export const label = id => rating(id) === MAX ? 'Max' : String(rating(id));
 
 // Saves from before the ratings had four levels: 0 easy, 1 medium, 2 hard, 3 master, and 4 for a friend.
 // Turns such a save into today's, with each level's record moved to the closest rating.
