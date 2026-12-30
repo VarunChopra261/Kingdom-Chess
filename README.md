@@ -2,7 +2,7 @@
 
 Chess on a wider board, with two new pieces: the **Unicorn** and the **Dragon**. Every normal chess rule stays, so anyone who knows chess can play at once, and newcomers learn from a one-minute tutorial, a picture guide to every piece, and hints.
 
-Play the computer at 15 levels, from 250 Elo to full strength, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
+Play the computer at 15 levels, from 250 Elo to full strength, with a choice of two engines, or a friend on the same device. It runs in the browser, and as apps for Windows, Mac, Linux and Android.
 
 ![A 3D chessboard, 10 squares across, floating on an island in a blue sky](docs/screenshot.png)
 
@@ -11,6 +11,16 @@ Play the computer at 15 levels, from 250 Elo to full strength, or a friend on th
 [![A 93-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer’s rating slider, arrows and premoves, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, updating inside the game, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
 
 A 93-second tour, narrated and captioned: the new pieces, the lessons, the computer’s rating slider, arrows and premoves, hints and the move list, both 3D looks and the 2D board, the five themes, updating inside the game, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
+
+## What's new: the Kingdom Engine
+
+[![A 36-second video of the Kingdom Engine: a game against it, choosing it and its level in the menu, its test match result, and switching back to the Standard engine](docs/kingdom-engine-poster.jpg)](docs/kingdom-engine.mp4)
+
+A second opponent, made for this board, is in the game since version 1.0.47. It's an early preview, so the Standard engine stays the default.
+
+- **To play it:** open the menu, choose **Kingdom Engine** under **Engine**, set the rating and press **Play**. You can switch back for any new game.
+- **How strong it is:** at Max it won 28, drew 1 and lost 9 against the Standard engine at Max, with 2 seconds a move on one computer. Below Max, each level plays about as well as the Standard level with the same number.
+- **How it works and how it was tested:** see [vendor/kingdom](vendor/kingdom/README.md).
 
 ## Download
 
