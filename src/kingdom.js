@@ -26,14 +26,15 @@ export function start() {
 }
 
 // The best move for a position, as UCI text such as "e2e4" or "c7c8a", or null if stop() ended the search.
+// elo: the rating to play at, or null for full strength. ms: how long it may think. The lower ratings need far less.
 // Rejects when the engine can't run or doesn't answer.
-export async function best(fen, moves, { ms }) {
+export async function best(fen, moves, { elo = null, ms }) {
   if (job) stop();
   if (!await start()) throw new Error('the Kingdom Engine can’t run here');
   return new Promise((ok, no) => {
     const id = ++turn; ms = Math.max(50, Math.round(ms));
     job = { id, ok, no, timer: setTimeout(() => close(new Error('no answer')), ms + PATIENCE) };
-    worker.postMessage({ id, start: fen, moves, ms });
+    worker.postMessage({ id, start: fen, moves, elo: elo ?? 0, ms });
   });
 }
 
