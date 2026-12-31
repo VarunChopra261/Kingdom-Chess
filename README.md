@@ -8,9 +8,9 @@ Play the computer at 15 levels, from 250 Elo to full strength, with a choice of 
 
 ### Watch it in action
 
-[![A 93-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer’s rating slider, arrows and premoves, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, updating inside the game, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
+[![A 103-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, updating inside the game, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
 
-A 93-second tour, narrated and captioned: the new pieces, the lessons, the computer’s rating slider, arrows and premoves, hints and the move list, both 3D looks and the 2D board, the five themes, updating inside the game, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
+A 103-second tour, narrated and captioned: the new pieces, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, both 3D looks and the 2D board, the five themes, updating inside the game, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
 
 ## What's new: the Kingdom Engine
 
