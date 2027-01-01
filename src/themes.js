@@ -15,13 +15,16 @@ export const DOT = .165, RING = [.4, .49]; // sizes of the dot, and of the ring'
 // Planning arrows, on every board. arrow() gives the outline of one from point a to point b, in squares. Like a knight's jump,
 // an arrow two squares one way and one to the side turns a corner.
 export const ARROW = ['#ff9500', .85];
-export function arrow([ax, ay], [bx, by]) {
-  const dx = bx - ax, dy = by - ay, L = Math.abs(dx * dy) === 2, w = .1, wide = .27, head = .42, start = .3;
+// fat: how much wider to draw it all round, for the light edge of the review's arrow.
+export const BETTER = ['#0f8fc4', 1], EDGE = '#ffffff'; // the better move, in the Game Review
+export const BADGE = { size: .52, x: .27, z: -.27 }; // a review badge on its square, in squares: near the top right corner, and inside the board
+export function arrow([ax, ay], [bx, by], fat = 0) {
+  const dx = bx - ax, dy = by - ay, L = Math.abs(dx * dy) === 2, w = .1 + fat, wide = .27 + fat * 2, head = .42 + fat, start = .3 - fat;
   const turn = L ? (Math.abs(dx) > Math.abs(dy) ? [bx, ay] : [ax, by]) : null;
   const dir = ([x, y], [X, Y]) => { const d = Math.hypot(X - x, Y - y); return [(X - x) / d, (Y - y) / d]; };
   const u = dir([ax, ay], turn || [bx, by]), v = turn ? dir(turn, [bx, by]) : u, nx = bx - v[0] * head, ny = by - v[1] * head;
   const side = k => [[ax + u[0] * start - u[1] * k * w, ay + u[1] * start + u[0] * k * w], ...(turn ? [[turn[0] - (u[1] + v[1]) * k * w, turn[1] + (u[0] + v[0]) * k * w]] : []),
     [nx - v[1] * k * w, ny + v[0] * k * w], [nx - v[1] * k * wide, ny + v[0] * k * wide]];
-  return [...side(1), [bx, by], ...side(-1).reverse()];
+  return [...side(1), [bx + v[0] * fat * 1.6, by + v[1] * fat * 1.6], ...side(-1).reverse()];
 }
 export const theme = id => THEMES.find(t => t.id === id) || THEMES[0];

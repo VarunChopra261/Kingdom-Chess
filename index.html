@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kingdom Chess</title>
 <link rel="icon" type="image/svg+xml" href="src/icon.svg">
-<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at 15 levels, from 250 Elo to full strength, as White or Black, or a friend on one device, with a tutorial, hints, undo, a move list and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
+<meta name="claude:search" content="Kingdom Chess is chess on a wider 10 by 8 board with two new pieces per side: the Unicorn, which moves like a bishop or a knight, and the Dragon, which moves like a rook or a knight. All normal chess rules apply. Play the computer at 15 levels, from 250 Elo to full strength, as White or Black, or a friend on one device, with a tutorial, hints, undo, a move list, a review that rates every move after the game and an optional shuffled start. A toy-like 3D board floats on an island in a blue sky. Also: Capablanca chess, chess variant, fairy chess.">
 <style>
 @font-face{font-family:Fredoka;font-weight:400;font-display:swap;src:url(vendor/fonts/fredoka-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(vendor/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
@@ -60,7 +60,7 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 /* Roomy: a tall phone, with height to spare. */
 .roomy .pl{height:52px}.roomy .pl>img{width:42px;height:42px}.roomy .pl .who{font-size:18px}.roomy .pl .won{height:30px}.roomy .pl .won img{width:26px;height:26px}.roomy .pl .clk{font-size:24px}
 #bar{bottom:calc(10px + var(--sb));padding:8px;background:var(--card);border-radius:20px}
-#tools,#lessonbar,#lookbar,#endb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#lessonbar{grid-template-columns:repeat(3,minmax(0,1fr))}#endb{grid-template-columns:repeat(4,auto)}#endb button{font-size:15px}.wide #endb{grid-template-columns:repeat(2,minmax(0,1fr))}.wide #endb .full{grid-column:1/-1}
+#tools,#lessonbar,#lookbar,#endb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#lessonbar{grid-template-columns:repeat(3,minmax(0,1fr))}#endb{grid-template-columns:repeat(6,minmax(0,1fr))}#endb button{font-size:15px;grid-column:span 2}#endb :is(#revB,#again),.timed #endb :is(#endMenu,#copy),.slim #endb button{grid-column:span 3}.slim.timed #endb #endMenu{grid-column:1/-1}
 #bar button{padding:0 4px}#lookbar{grid-template-columns:54px minmax(0,1fr) 54px}#lookbar button{min-height:54px;display:grid;place-items:center}.looking #end{display:none}#tools{grid-template-columns:repeat(6,minmax(0,1fr))}#bar #tools button{padding:0 2px}#drawB[aria-pressed=true]{background:var(--violet);color:#fff}#tools button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;font-size:13px;line-height:1.1}
 #end{text-align:center;padding:4px 4px 2px}#end h2{margin:0;font-size:27px;line-height:1.1}#end p{margin:4px 0 0;color:var(--soft);font-size:15px}#endR{font-weight:600}#endb{margin-top:12px}
 
@@ -81,15 +81,25 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 @media(min-width:480px){.compact:not(.plain) #say{height:1.35em}}
 @media(max-width:599px){.compact .pl .won{display:none}.compact .pl .who{flex:1}}
 .tiny:not(.plain) #say,.tiny:not(.timed) .pl{display:none}
+/* A short phone: the result keeps its buttons in one row, so the board stays big. Copy moves is also in Menu › Moves. */
+@media(max-height:700px){body:not(.compact):not(.wide) #copy{display:none}body:not(.compact):not(.wide) #endb{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}body:not(.compact):not(.wide) #endb button{grid-column:auto!important}}
 /* Tight: large text in a short side panel, so the buttons show only their pictures. */
 .tight #tools{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.tight #tools button{font-size:0}
 /* The result has its own heading, so small screens drop the one above it. Copy moves is also in Menu › Moves. */
 .ended:not(.looking):is(.compact,.short,.tight) #top,:is(.compact,.slim) #copy{display:none}
-.compact #endb{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.tight :is(#endR,#endS){display:none}.compact #endb .full{grid-column:auto}.slim #again{grid-column:1/-1}
+.compact #endb{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.compact #endb button{grid-column:auto!important}.tight :is(#endR,#endS){display:none}
 .tiny.plain #say{max-height:2.7em}
 @media(max-width:300px){.seg span,.trio button{font-size:13px}#endb button{font-size:13px}.compact .pl>img{display:none}.compact .pl{padding-left:10px}}
-@media(max-width:340px){body:not(.compact) #endb{grid-template-columns:repeat(2,minmax(0,1fr))}#tools button{font-size:11px}#bar #tools button{padding:0}}
+@media(max-width:340px){#tools button{font-size:11px}#bar #tools button{padding:0}}
 @media(max-width:300px){#bar #tools button{font-size:0}}
+/* The Game Review. The bar keeps one height, so the board stays put while the player steps through the moves. */
+#revbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#trybar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#trybar button{min-height:54px}
+#bar #revbar button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;font-size:13px;line-height:1.1;padding:0 2px}
+#turn.rated::before{width:28px;height:28px;margin:-4px 8px -2px -2px;border-radius:0;box-shadow:none;background:var(--seal) center/contain no-repeat;vertical-align:-6px}
+.compact #bar :is(#revbar,#trybar) button{min-height:44px}.compact #revbar svg{width:18px;height:18px}.compact #turn.rated::before{width:22px;height:22px}
+.slim #revbar{grid-template-columns:repeat(6,minmax(0,1fr))}.slim #revbar button{grid-column:span 2}.slim #revbar button:nth-child(-n+2){grid-column:span 3}.tight #revbar{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.tight #revbar button,.tight #revbar button:nth-child(-n+2){grid-column:auto}.tight #bar #revbar button{font-size:0}
+.tiny.reviewing #say{display:block;height:1.35em}@media(max-width:340px){.tiny.reviewing #say{height:2.7em;line-height:1.2}}
+@media(max-width:340px){#bar #revbar button{font-size:11px;padding:0}}@media(max-width:300px){#bar #revbar button{font-size:0}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <main id="side">
@@ -99,9 +109,11 @@ h1{font-size:22px;line-height:1.15;font-weight:700;margin:0}
 <div class="pl" id="plTop"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
 <div class="pl" id="plBot"><img alt=""><span class="who"></span><span class="won"></span><b class="clk" hidden></b></div>
 <section id="bar" aria-label="Game controls">
-<div id="end" hidden><h2 id="endT"></h2><p id="endS"></p><p id="endR"></p><div id="endb"><button id="endMenu">Menu</button><button id="copy">Copy moves</button><button id="back">Take back</button><button id="again" class="go">Play again</button></div></div>
+<div id="end" hidden><h2 id="endT"></h2><p id="endS"></p><p id="endR"></p><div id="endb"><button id="revB">Review</button><button id="again" class="go">Play again</button><button id="endMenu">Menu</button><button id="copy">Copy moves</button><button id="back">Take back</button></div></div>
 <div id="tools"><button id="menuB"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><button id="undo"><svg class="i" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 010 11H9"/></svg>Undo</button><button id="tip"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15A6.5 6.5 0 1115.5 15c-.6.5-.5 1-.5 0H9c0 1 .1.5-.5 0z"/></svg>Hint</button><button id="drawB" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013.5 3L8.5 19zM14.5 6l3.5 3.5"/></svg>Draw</button><button id="turnB"><svg class="i" viewBox="0 0 24 24"><path d="M7 20V5M3.5 8.5L7 5l3.5 3.5M17 4v15M13.5 15.5L17 19l3.5-3.5"/></svg>Turn</button><button id="quit"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v9c-5 2-8-2.5-12 0"/></svg>Resign</button></div>
 <div id="lookbar" hidden><button id="prev" aria-label="Look at the move before"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="live1">Back to the game</button><button id="fwd" aria-label="Look at the move after"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="revbar" hidden><button id="revPrev"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button><button id="revFwd"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>Forward</button><button id="revSum"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 15l4-5 3 3 5-7"/></svg>Summary</button><button id="revTry"><svg class="i" viewBox="0 0 24 24"><path d="M5 12a7 7 0 107-7H7M10 1.5L6.5 5 10 8.5"/></svg>Try again</button><button id="revNext" class="go"><svg class="i" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></svg>Next</button></div>
+<div id="trybar" hidden><button id="tryEnd">Stop trying</button><button id="tryShow">Show me</button></div>
 <div id="lessonbar" hidden><button id="leave">Leave</button><button id="reset">Try again</button><button id="next">Next</button></div>
 </section></main>
 <div id="live" class="sr" aria-live="polite"></div>
@@ -194,8 +206,18 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <dialog id="log" aria-labelledby="lT"><h2 id="lT" tabindex="-1" autofocus style="outline:0">Moves</h2>
 <button class="backB" id="logBack" aria-label="Back to the menu"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
 <p id="logS"></p><ol id="list"></ol>
-<p class="small" id="logKey">Tap a move to see the board just after it. K is King, Q Queen, D Dragon, U Unicorn, R Rook, B Bishop and N Knight. A pawn has no letter. An x is a capture, + is check, # is checkmate, and O-O or O-O-O is castling.</p>
-<button id="logCopy" class="go" style="width:100%">Copy moves</button></dialog>
+<p class="small" id="logKey">Tap a move to see the board just after it. Review tells you how good each move was. K is King, Q Queen, D Dragon, U Unicorn, R Rook, B Bishop and N Knight. A pawn has no letter. An x is a capture, + is check, # is checkmate, and O-O or O-O-O is castling.</p>
+<button id="logRev" class="go" style="width:100%;margin-bottom:10px">Review</button><button id="logCopy" style="width:100%">Copy moves</button></dialog>
+
+<dialog id="review" aria-labelledby="vT"><h2 id="vT" tabindex="-1" autofocus style="outline:0">Game Review</h2>
+<button class="backB" id="revBack" aria-label="Back to the game"><svg class="i" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+<div id="revWork"><p id="revWait" role="status">Looking over your game…</p><div id="revMeter" role="progressbar" aria-labelledby="revWait" aria-valuemin="0" aria-valuemax="100"><i id="revBar"></i></div><button id="revStop">Stop</button></div>
+<div id="revCard" hidden><p id="revS"></p>
+<div id="acc"><div id="accW"><small></small><b></b>accuracy</div><div id="accB"><small></small><b></b>accuracy</div></div>
+<button id="revGraph" aria-label="Who was ahead during the game. Tap to go to that moment."></button>
+<p class="small" id="revKey"><span>Who was ahead. Light is White, dark is Black.</span></p>
+<table id="revT"><thead><tr><th scope="col">White</th><th scope="col"><span class="sr">Moves</span></th><th scope="col">Black</th></tr></thead><tbody id="revRows"></tbody></table>
+<div id="revDock"><button id="revGo" class="go">Go through the moves</button></div></div></dialog>
 
 <dialog id="ask" aria-labelledby="aT"><h2 id="aT">Resign this game?</h2><p id="aS"></p>
 <div class="two" id="askb"><button id="askNo" class="go" autofocus>Keep playing</button><button id="askYes">Resign</button><button id="askDraw" style="grid-column:1/-1">Agree a draw</button></div></dialog>
@@ -218,6 +240,8 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <h3>Plan ahead</h3>
 <ul><li><b>Draw.</b> Press Draw, then drag to draw an arrow or tap to mark a square, on your turn or the computer’s. Undo takes away the last one. With a mouse, use the right button. A left click, or a tap once Draw is off, clears them all, and so does your next move.</li>
 <li><b>Premoves.</b> While the computer is thinking, line up as many moves as you like. They play one after another, as long as each is legal. Drag a piece onto one of your own to take back there if it’s captured. A pawn that gets to the far side in a premove becomes a Queen.</li></ul>
+<h3>Game Review</h3>
+<p>When a game has ended, press Review to see who was ahead, and how good each move was. On a mistake, press Try again and look for a better move.</p>
 <h3>Shuffle</h3>
 <p>Choose Shuffle in the menu to mix up the back row. Both sides get the same order, the rooks and king stay in place, and the bishops always stand on different colours.</p>
 <p class="small">The 10-wide board comes from Capablanca chess, a variant from the 1920s, where the two extra pieces are called the archbishop and the chancellor.</p>
@@ -227,11 +251,17 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 <form method="dialog"><button value="5" class="go" autofocus><img alt="">Queen</button><button value="8"><img alt="">Dragon</button><button value="7"><img alt="">Unicorn</button><button value="4"><img alt="">Rook</button><button value="3"><img alt="">Bishop</button><button value="2"><img alt="">Knight</button></form></dialog>
 
 <style>
-/* The menu, Moves, Settings and Rules are pages, not pop-ups: a full screen on phones, and in wide windows a panel
+#revWork{display:grid;gap:14px;margin-top:22vh;text-align:center}#revWork p{font-size:20px;font-weight:600;color:var(--ink);margin:0}#revMeter{height:14px;border-radius:7px;background:var(--tint2);overflow:hidden}#revBar{display:block;height:100%;background:var(--violet);border-radius:7px;transform:scaleX(0);transform-origin:0 0;transition:transform .2s linear}#revStop{justify-self:center;min-width:140px}
+#acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#acc div{padding:10px;border-radius:16px;text-align:center;font-size:14px;line-height:1.2}#acc b{display:block;font-size:40px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}#acc small{display:block;font-size:15px;font-weight:600}
+#accW{background:#f6eedd;color:#1d1747;box-shadow:inset 0 0 0 2px #d4a12c}#accB{background:#2b2d46;color:#fff;box-shadow:inset 0 0 0 2px #6a6f9a}
+#revGraph{position:relative;display:block;width:100%;height:118px;padding:0;margin:12px 0 6px;border-radius:14px;background:#2b2d46;border:4px solid #2b2d46}#revGraph:hover{background:#2b2d46}#revGraph svg{display:block;width:100%;height:100%;border-radius:10px}#revGraph i{position:absolute;width:11px;height:11px;margin:-5.5px;border-radius:50%;box-shadow:0 0 0 2px #fff;pointer-events:none}
+#revT :is(td,th){text-align:center;padding:5px 4px}#revT td{width:26%;font-size:18px;font-weight:600}#revT tbody th{display:flex;align-items:center;gap:10px;text-align:left}#revT img{width:28px;height:28px;filter:none!important}
+#revDock{position:sticky;bottom:calc(-20px - var(--sb));margin:12px calc(-1*var(--pad)) calc(-20px - var(--sb));padding:12px var(--pad) calc(16px + var(--sb));background:var(--card);box-shadow:0 -10px 14px -12px #0d073d59}#revGo{width:100%;min-height:52px;font-size:18px}
+/* The menu, Moves, Settings, Rules and the Game Review are pages, not pop-ups: a full screen on phones, and in wide windows a panel
    docked over the side panel, so the board stays in view. */
-:is(#menu,#log,#settings,#rules){--pad:max(20px,(100vw - 480px)/2);position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0;box-shadow:none;animation:none;padding:calc(14px + var(--st)) calc(var(--pad) + var(--sr)) calc(20px + var(--sb)) calc(var(--pad) + var(--sl))}
-.wide:not(.slim) :is(#menu,#log,#settings,#rules){--pad:20px;left:auto;width:calc(360px + var(--sr));padding-left:var(--pad);box-shadow:-10px 0 40px #0d073d40}
-:is(#menu,#log,#settings,#rules)::backdrop{background:none}
+:is(#menu,#log,#settings,#rules,#review){--pad:max(20px,(100vw - 480px)/2);position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0;box-shadow:none;animation:none;padding:calc(14px + var(--st)) calc(var(--pad) + var(--sr)) calc(20px + var(--sb)) calc(var(--pad) + var(--sl))}
+.wide:not(.slim) :is(#menu,#log,#settings,#rules,#review){--pad:20px;left:auto;width:calc(360px + var(--sr));padding-left:var(--pad);box-shadow:-10px 0 40px #0d073d40}
+:is(#menu,#log,#settings,#rules,#review)::backdrop{background:none}
 #menu[open]{display:flex;flex-direction:column;padding-bottom:0}#menu>*{flex:none}
 #menu #dock{bottom:0;margin:auto calc(-1*var(--pad)) 0;padding:12px var(--pad) calc(16px + var(--sb));border-radius:0}#menu fieldset:last-of-type{margin-bottom:16px}
 #menu{scroll-padding-bottom:150px}
@@ -242,10 +272,10 @@ ul{margin:0;padding-left:20px;display:grid;gap:6px;font-weight:400;color:var(--s
 #list button{min-height:44px;padding:0 12px;border-radius:10px;background:none;text-align:left;font-weight:500}#list button[aria-current]{background:var(--violet);color:#fff}
 .backB{position:fixed;z-index:1;top:calc(12px + var(--st));left:calc(var(--pad) + var(--sl) - 6px);width:46px;padding:0;display:grid;place-items:center}.wide:not(.slim) .backB{left:auto;right:calc(300px + var(--sr))}
 #menu #muteB{left:auto;right:calc(var(--pad) + var(--sr) - 6px)}
-:is(#log,#settings,#rules)>h2{min-height:46px;padding:6px 0 0 54px;font-size:28px}
+:is(#log,#settings,#rules,#review)>h2{min-height:46px;padding:6px 0 0 54px;font-size:28px}
 #menu #mast{justify-content:center;min-height:46px;margin:0 0 6px}#menu #mast img{display:none}#menu #mast h2{font-size:27px}#menu #mT img{width:min(230px,66%)}
 @media(max-height:600px){#hello{margin-top:4px;padding:6px 14px 14px}#hello img{width:52px;height:52px}#hello h3{font-size:19px}#hello p{font-size:14px;line-height:1.25;margin-bottom:8px}#hello button{min-height:46px}}
-@media(max-height:480px){#hello :is(div,p){display:none}#hello h3{margin:0 0 6px}#menu #mT img{width:min(150px,50%)}#menu #dock{padding-top:8px;padding-bottom:calc(8px + var(--sb))}#dock .two{margin-top:6px}#menu #play{min-height:44px;font-size:18px}#menu{scroll-padding-bottom:120px}.wide:not(.slim) :is(#menu,#log,#settings,#rules){width:calc(330px + var(--sr))}.wide:not(.slim) .backB{right:calc(270px + var(--sr))}}
+@media(max-height:480px){#hello :is(div,p){display:none}#hello h3{margin:0 0 6px}#menu #mT img{width:min(150px,50%)}#menu #dock{padding-top:8px;padding-bottom:calc(8px + var(--sb))}#dock .two{margin-top:6px}#menu #play{min-height:44px;font-size:18px}#menu{scroll-padding-bottom:120px}.wide:not(.slim) :is(#menu,#log,#settings,#rules,#review){width:calc(330px + var(--sr))}.wide:not(.slim) .backB{right:calc(270px + var(--sr))}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script>

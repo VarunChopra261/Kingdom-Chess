@@ -33,15 +33,21 @@ export function start() {
 // Best move for a position, as UCI text such as "e2e4" or "c7c8a".
 // elo: the rating to play at, or null for full strength.
 // ms: how long to think. The game works this out from the clock, so the engine never plays slowly.
-export function best(fen, moves, { elo = null, ms = 1500 }) {
+export const best = (fen, moves, { elo = null, ms = 1500 }) => search(fen, moves, elo, Math.max(50, ms)).then(r => r.move);
+// The best move at full strength and the score for the side to move, for the Game Review: { move, score, mate }, with the score in
+// hundredths of a pawn and mate in half moves, negative when the side to move is the one being mated.
+export const look = (fen, moves, ms) => search(fen, moves, null, ms);
+function search(fen, moves, elo, ms) {
   const job = queue.then(async () => {
     const setup = String(elo);
     if (setup !== current) { say(`setoption name UCI_LimitStrength value ${elo != null}${elo != null ? `\nsetoption name UCI_Elo value ${elo}` : ''}`); current = setup; }
+    let info = ''; const note = l => { if (/^info .*\bscore (cp|mate) /.test(l) && !/(lower|upper)bound/.test(l)) info = l; }; listeners.add(note);
     const done = hear(/^bestmove/);
     say(`position fen ${fen}${moves.length ? ' moves ' + moves.join(' ') : ''}`);
-    say(`go movetime ${Math.max(50, Math.round(ms))}`);
-    const line = await done;
-    return line.split(/\s+/)[1];
+    say(`go movetime ${Math.max(1, Math.round(ms))}`);
+    const line = await done; listeners.delete(note);
+    const [, kind, v] = /\bscore (cp|mate) (-?\d+)/.exec(info) || [null, 'cp', 0];
+    return { move: line.split(/\s+/)[1], score: kind === 'cp' ? +v : 0, mate: kind === 'mate' ? (v > 0 ? 2 * v - 1 : 2 * v) : 0 };
   });
   queue = job.catch(() => {});
   return job;

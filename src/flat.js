@@ -1,8 +1,9 @@
 // A plain 2D board for phones whose graphics chip can't run WebGL 2. It offers the same functions as scene.js,
 // seen from above, and draws with the canvas.
 import { game as E } from './rules.js';
-import { theme as themeOf, MARKS2D, DOT, RING, ARROW, arrow } from './themes.js';
+import { theme as themeOf, MARKS2D, DOT, RING, ARROW, BETTER, EDGE, BADGE, arrow } from './themes.js';
 import { pieceURL as iconURL } from './pieces2d.js';
+import { sealURL } from './badges.js';
 
 const { W, H, S } = E;
 
@@ -11,7 +12,7 @@ export function makeFlat(canvas) {
   const pics = {};
   for (let p = 1; p <= 8; p++) for (const q of [p, -p]) { const im = pics[q] = new Image(); im.onload = () => dirty(); im.src = iconURL(q); }
   const pieces = new Map(); // square: { p, x, z, k }, where k is how much bigger than normal it is drawn
-  let turned = false, colors = themeOf(), marks = [], arrows = [], spots = [], held = null, k = 1, cx = 0, cy = 0, queued = false;
+  let turned = false, colors = themeOf(), marks = [], arrows = [], spots = [], rated = null, held = null, k = 1, cx = 0, cy = 0, queued = false;
   const place = s => { const t = turned ? -1 : 1; return [t * (s % W - (W - 1) / 2), t * ((H - 1) / 2 - ((s / W) | 0))]; };
   const screenAt = (x, z) => [cx + x * k, cy + z * k], screen = s => screenAt(...place(s));
   const piece = (s, p) => { const [x, z] = place(s); return { p, x, z, k: 1 }; };
@@ -35,7 +36,10 @@ export function makeFlat(canvas) {
     [ctx.fillStyle, ctx.globalAlpha] = ARROW;
     for (const [f, t] of arrows) { ctx.beginPath(); for (const p of arrow(place(f), place(t))) ctx.lineTo(...p); ctx.fill(); }
     ctx.globalAlpha = 1;
+    if (rated?.better) for (const [fat, c] of [[.035, EDGE], [0, BETTER[0]]]) { ctx.fillStyle = c; ctx.beginPath(); for (const p of arrow(...rated.better.map(place), fat)) ctx.lineTo(...p); ctx.fill(); }
+    if (rated?.kind) { const [x, z] = place(rated.s), im = seal(rated.kind), q = BADGE.size; if (im.complete && im.naturalWidth) ctx.drawImage(im, x + BADGE.x - q / 2, z + BADGE.z - q / 2, q, q); }
   }
+  const seals = {}, seal = k => { if (!seals[k]) { const im = seals[k] = new Image(); im.onload = () => dirty(); im.src = sealURL(k); } return seals[k]; };
   const tween = (ms, fn) => new Promise(done => {
     if (still.matches) ms = 1; const start = performance.now();
     const go = () => { const t = Math.min(1, (performance.now() - start) / ms); fn(t); dirty(); if (t < 1) requestAnimationFrame(go); else done(); }; go();
@@ -80,5 +84,7 @@ export function makeFlat(canvas) {
     dirty();
   }
   function plan(a, s) { arrows = a; spots = s; dirty(); }
-  return { only2d: true, plan, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setStyle() {}, setTheme, setTurned, iconURL };
+  // The Game Review: a badge on square s, and an arrow for the better move, [from, to]. null takes both away.
+  function rate(what) { rated = what; dirty(); }
+  return { only2d: true, plan, rate, setBoard, move, show, lift, drag, pick, fit, screen, screenAt, flatView: () => true, cheer() {}, dirty, setView() {}, setStyle() {}, setTheme, setTurned, iconURL };
 }

@@ -1,12 +1,16 @@
 // Turns, controls, tutorial and menus.
 import { game as E, NAMES, HOW, P, N, B, R, Q, K, U, D, from, to, flag, promo, CASTLE } from './rules.js';
-import { choose } from './ai.js';
+import { choose, judge as judgeHere } from './ai.js';
 import { makeScene } from './scene.js';
 import { makeFlat } from './flat.js';
 import { sound, setSound, loadSounds } from './sound.js';
 import { THEMES, STYLES, STYLE2D, theme } from './themes.js';
 import * as engine from './engine.js';
 import * as kingdom from './kingdom.js';
+import { analyse, tryOut, Stopped, VERSION } from './review.js';
+import { KINDS as RATINGS, BAD, BIG } from './ratings.js';
+import { YOU, COMPUTER, person } from './remarks.js';
+import { sealURL, sealColor } from './badges.js';
 import { updates } from './updates.js';
 import { LEVELS, KINGDOM_LEVELS, FRIEND, KINGDOM, MAX, TOP_BUILT_IN, isKingdom, rating, level, label, upgrade } from './levels.js';
 
@@ -52,13 +56,18 @@ function retrace(x) {
 let worker = null, job = 0; const jobs = new Map();
 try {
   worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = e => { jobs.get(e.data.id)?.ok(e.data.move); jobs.delete(e.data.id); };
-  worker.onerror = () => { worker = null; for (const j of jobs.values()) j.ok(choose(j.game, j.opt)); jobs.clear(); };
+  worker.onmessage = e => { jobs.get(e.data.id)?.ok(e.data); jobs.delete(e.data.id); };
+  worker.onerror = () => { worker = null; for (const j of jobs.values()) j.ok(j.look ? judgeHere(j.game, j.look) : { move: choose(j.game, j.opt) }); jobs.clear(); };
 } catch { worker = null; }
 const think = (game, opt) => new Promise(ok => {
-  if (!worker) return setTimeout(() => ok(choose(game, opt)), 30);
+  if (!worker) return setTimeout(() => ok({ move: choose(game, opt) }), 30);
   const id = ++job; jobs.set(id, { ok, game, opt }); worker.postMessage({ id, game: plain(game), opt });
-});
+}).then(r => r.move);
+// The built-in engine's best move and score, for the Game Review.
+const lookSimply = (game, look) => new Promise(ok => {
+  if (!worker) return setTimeout(() => ok(judgeHere(game, look)), 0);
+  const id = ++job; jobs.set(id, { ok, game, look }); worker.postMessage({ id, game: plain(game), look });
+}).then(r => ({ ...r, move: r.move ? E.uci(r.move) : null }));
 // From 1600 up, Fairy-Stockfish plays where it can run; elsewhere the built-in engine plays its best.
 let strong = null; // null while Fairy-Stockfish is still starting
 engine.start().then(ok => { strong = ok; showLevel(); });
@@ -192,6 +201,7 @@ const numbered = i => { const n = i + (past[0].g.turn < 0 ? 1 : 0); return `${(n
 const boardAt = i => i < past.length ? past[i].g : g;
 function lookAt(i) {
   if (lesson >= 0 || !past.length) return;
+  if (rv) return rv.data ? void reviewAt(i) : undefined;
   if (i >= past.length) return looking >= 0 ? live() : undefined;
   looking = Math.max(0, i); hint = null; dropPre(); clear(); wipe(); view.setBoard(boardAt(looking).b); refresh();
 }
@@ -202,10 +212,10 @@ function listed() {
 }
 // Puts the last finished game back on the board, as it was when it ended.
 function reopen(x) {
-  epoch++; stopEngines(); ({ g, past, last, over, me, clock } = x); opt.foe = x.foe; busy = false; swapped = false; counted = true; hint = null; dropPre();
+  closeReview(); looking = -1; epoch++; stopEngines(); ({ g, past, last, over, me, clock } = x); opt.foe = x.foe; busy = false; swapped = false; counted = true; hint = null; dropPre();
   clear(); wipe(); face(); endText(); showEnd(true); layout(); save();
 }
-function live() { looking = -1; clear(); wipe(); view.setBoard(g.b); refresh(); }
+function live(keep = null) { if (rv !== keep) closeReview(); looking = -1; clear(); wipe(); view.setBoard(g.b); refresh(); }
 const now = () => looking >= 0 ? looking : past.length;
 // The game in the format chess programs read. They call this board Capablanca chess, the Unicorn A and the Dragon C.
 function pgn({ g, past, over, me, foe, on } = listed()) {
@@ -223,6 +233,115 @@ async function copyMoves(e) {
   }
   btn.textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => { btn.textContent = 'Copy moves'; }, 1800);
 }
+
+// ---------- Game Review: how good each move was, only after a game has ended ----------
+// The engine that the player faced looks over the game: Fairy-Stockfish after a game against Standard, the Kingdom Engine after one
+// against itself or between two friends, always at full strength. If it can't, the next one in line does. look() answers { move, score, mate }.
+const JUDGES = {
+  kingdom: { name: 'the Kingdom Engine', quick: 6, look: kingdom.look },
+  standard: { name: 'Fairy-Stockfish', quick: 15, ok: () => engine.start(), look: engine.look },
+  simple: { name: 'the built-in engine', quick: 30, look: async (start, uci, ms) => lookSimply(uci.reduce((p, t) => E.play(p, E.fromUci(p, t)), E.fromFEN(start)), ms) },
+};
+// Asks the judges in turn until one of them gets through fn. going: false once nobody waits for the answer.
+async function judged(fn, going) {
+  const own = JUDGES.kingdom, fsf = JUDGES.standard;
+  for (const j of [...(!solo() || isKingdom(opt.foe) ? [own, fsf] : [fsf, own]), JUDGES.simple]) {
+    try { if (j.ok && !await j.ok()) continue; if (!going()) return null; return await fn(j); } catch (e) { if (e instanceof Stopped || !going()) return null; console.warn(e); }
+  }
+  return null;
+}
+const people = () => solo() ? { [me]: YOU, [-me]: COMPUTER } : { 1: person('White'), '-1': person('Black') };
+// rv: the review that is open, or null. data: what analyse() found, null while it works. to: the move to show once the page closes, or -1. trial: a move being tried again,
+// { i, g, note, kind, at, busy, right }: the number of the move, the position before it, what to say, and the badge on the board.
+let rv = null, trial = null; const reviewPage = $('review'), cur = () => trial ? trial.g : g, lastAt = i => i < past.length ? past[i].last : last;
+const gameKey = x => `${x.start} ${x.uci.join(' ')}`;
+async function openReview() {
+  if (!over || !past.length || lesson >= 0 || busy) return;
+  if (!rv) {
+    const mine = rv = { data: null, to: -1 }, key = gameKey(g), known = recent && gameKey(recent.game) === key ? recent.review : null;
+    if (looking >= 0) live(mine); dropPre();
+    if (known?.v === VERSION && known.rows.length === past.length) mine.data = known;
+    else {
+      showReviewPage(0);
+      const going = () => rv === mine, x = { past, g, who: people(), going, progress: p => { if (going()) setBar(p); } };
+      const data = await judged(async judge => { setBar(0); return { ...await analyse({ ...x, judge }), by: judge.name }; }, going);
+      if (!going()) return;
+      if (!data) { $('revWait').textContent = 'The review couldn’t finish on this device. Close this page and try again.'; return; }
+      mine.data = data; if (recent && gameKey(recent.game) === key) { recent.review = data; save(); }
+    }
+  }
+  showReviewPage();
+}
+function setBar(p) { $('revBar').style.transform = `scaleX(${p})`; $('revMeter').setAttribute('aria-valuenow', Math.round(p * 100)); }
+// The page with the progress bar, then the summary.
+function showReviewPage() {
+  const d = rv.data; $('revWork').hidden = !!d; $('revCard').hidden = !d; $('revWait').textContent = 'Looking over your game…'; if (!d) setBar(0); else drawSummary(d);
+  if (!reviewPage.open) reviewPage.showModal(); reviewPage.scrollTop = 0;
+}
+const GW = 320, GH = 110; // the size of the graph's drawing
+function drawSummary(d) {
+  const names = solo() ? { [me]: 'You', [-me]: 'Computer' } : { 1: '', '-1': '' }, x = i => (i / (d.line.length - 1) * GW).toFixed(1), y = v => ((1 - v) * GH).toFixed(1);
+  const end = WHO_WON(); $('revS').textContent = `${end} Reviewed by ${d.by || 'the computer'}.`;
+  const area = d.line.map((v, i) => `L${x(i)} ${y(v)}`).join('');
+  $('revGraph').innerHTML = `<svg viewBox="0 0 ${GW} ${GH}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${GH}${area}L${GW} ${GH}z" fill="#f6eedd"/><path d="M0 ${GH / 2}H${GW}" stroke="#8d87b5" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><path d="M${area.slice(1)}" fill="none" stroke="#7a62f0" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`
+    + d.rows.map((r, i) => BIG.includes(r.kind) ? `<i style="left:${(i + 1) / d.rows.length * 100}%;top:${(1 - d.line[i + 1]) * 100}%;background:${sealColor(r.kind)}"></i>` : '').join('');
+  for (const [el, side, n] of [['accW', 1, 0], ['accB', -1, 1]]) { $(el).querySelector('b').textContent = d.accuracy[n] ?? '–'; $(el).querySelector('small').textContent = [SIDE[side], names[side]].filter(Boolean).join(' · '); }
+  const count = (kind, side) => d.rows.filter((r, i) => r.kind === kind && past[i].g.turn === side).length;
+  $('revRows').innerHTML = RATINGS.map(k => `<tr><td>${count(k.id, 1)}</td><th scope="row"><img src="${sealURL(k.id)}" alt="">${k.name}</th><td>${count(k.id, -1)}</td></tr>`).join('');
+}
+const WHO_WON = () => !over.winner ? 'It was a draw.' : solo() ? (over.winner === me ? 'You won.' : 'The computer won.') : `${SIDE[over.winner]} won.`;
+// Shows the position after i moves with its rating. One step forward plays the move on the board.
+async function reviewAt(i) {
+  i = Math.max(0, Math.min(past.length, i)); const play = i === looking + 1 && i > 0;
+  trial = null; looking = i; cursor = -1; clear(); wipe(); document.body.classList.add('reviewing');
+  if (!play) { view.setBoard(boardAt(i).b); return refresh(); }
+  const e = past[i - 1], m = E.fromUci(e.g, g.uci[i - 1]), mine = rv; view.setBoard(e.g.b); view.rate(null); refresh(); view.rate(null);
+  await slide(e.g, m); if (rv === mine && looking === i && !trial) refresh();
+}
+function slide(p, m) {
+  const side = p.turn, c = E.takenAt(m, side), castle = flag(m) === CASTLE;
+  return view.move({ f: from(m), t: to(m), rook: castle ? E.rookMove(m) : null, cap: p.b[c] ? c : -1, promote: promo(m) ? promo(m) * side : 0 }, hit => sound(castle ? 'castle' : hit ? 'take' : 'move'));
+}
+const nextBig = () => { const i = rv.data.rows.findIndex((r, i) => i >= looking && BIG.includes(r.kind)); return i < 0 ? -1 : i + 1; };
+function showReview() {
+  const x = trial ? trial.g : boardAt(looking), row = looking ? rv.data.rows[looking - 1] : null, check = E.inCheck(x.b, x.turn) ? E.kingAt(x.b, x.turn) : -1, turn = $('turn'), say = $('say');
+  const moved = looking && E.fromUci(past[looking - 1].g, g.uci[looking - 1]), arrow = (g, t) => { const m = E.fromUci(g, t || ''); return m == null ? null : [from(m), to(m)]; };
+  say.classList.remove('alert'); turn.dataset.side = x.turn;
+  if (trial) {
+    view.show({ picked, targets, last: trial.last || past[looking - 1].last, check: trial.at >= 0 ? -1 : check, cursor });
+    view.rate({ s: trial.at, kind: trial.kind, better: trial.shown ? arrow(trial.g, row.best) : null });
+    turn.textContent = trial.right ? 'You found it!' : `${SIDE[x.turn]} to move`; say.textContent = trial.note;
+  } else {
+    view.show({ last: lastAt(looking), check }); view.rate(row && { s: to(moved), kind: row.kind, better: row.best && arrow(past[looking - 1].g, row.best) });
+    turn.textContent = looking ? `${numbered(looking - 1)} ${past[looking - 1].san}` : 'The start'; say.textContent = row ? row.text : 'Step forward to see how good each move was.';
+  }
+  const seal = trial ? trial.kind : row?.kind; turn.classList.toggle('rated', !!seal); turn.style.setProperty('--seal', seal ? `url("${sealURL(seal)}")` : '');
+  drawPlayers(); drawClocks(); buttons(false);
+}
+function startTrial() {
+  const row = rv?.data?.rows[looking - 1]; if (trial || !row || !BAD.includes(row.kind)) return;
+  trial = { i: looking, g: past[looking - 1].g, note: `Can you find a better move than ${past[looking - 1].san}?` }; clear(); view.setBoard(trial.g.b); refresh();
+}
+async function tryMove(m) {
+  const t = trial, row = rv.data.rows[t.i - 1], going = () => trial === t; clear(); Object.assign(t, { busy: true, note: 'Let’s see…', last: [from(m), to(m)], shown: false, kind: null, at: -1 }); refresh();
+  await slide(t.g, m); if (!going()) return;
+  const r = await judged(judge => tryOut({ g: { ...t.g, start: g.start }, uci: g.uci.slice(0, t.i - 1), m, row, who: people(), judge }), going); if (!going()) return;
+  if (!r) { Object.assign(t, { busy: false, last: null, note: 'That move couldn’t be checked on this device.' }); view.setBoard(t.g.b); return refresh(); }
+  const good = !BAD.includes(r.kind); Object.assign(t, { kind: r.kind, at: to(m) });
+  if (good) { Object.assign(t, { right: true, note: r.right ? 'Yes! That’s the best move.' : 'Yes! That works well too.' }); sound('promote'); return refresh(); }
+  t.note = `Not quite. ${r.text.replace(/^\S+ /, '')}`; refresh();
+  await new Promise(ok => setTimeout(ok, 1900)); if (!going()) return;
+  Object.assign(t, { busy: false, kind: null, at: -1, last: null }); view.setBoard(t.g.b); refresh(t.note);
+}
+function showBest() { if (!trial || trial.busy || trial.right) return; const m = E.fromUci(trial.g, rv.data.rows[trial.i - 1].best || ''); if (m == null) return; clear(); trial.shown = true; trial.note = `The best move was ${E.san(trial.g, m)}. Play it to see.`; refresh(); }
+function endTrial() { const i = trial.i; trial = null; clear(); looking = i; view.setBoard(boardAt(i).b); refresh(); }
+// Ends the review and stops its work. The board goes back to the end of the game.
+function closeReview() {
+  if (!rv) return; const working = !rv.data; rv = trial = null; if (reviewPage.open) reviewPage.close();
+  if (working) stopEngines(); if (!isKingdom(opt.foe)) kingdom.rest();
+  view.rate(null); document.body.classList.remove('reviewing'); $('turn').classList.remove('rated');
+}
+function leaveReview() { closeReview(); live(); layout(); }
 
 // ---------- state on screen ----------
 function clear() { picked = -1; targets = []; view.lift(null); }
@@ -246,9 +365,10 @@ function drawPlayers() {
     box.classList.toggle('many', won.length > 10);
     if (lead * side > 0) { const x = document.createElement('b'); x.textContent = '+' + lead * side; x.title = 'Ahead by this many points of pieces'; box.append(x); }
   }
-  $('prev').disabled = !n; $('fwd').disabled = looking < 0;
+  $('prev').disabled = !n; $('fwd').disabled = looking < 0; $('revPrev').disabled = !n; $('revFwd').disabled = n >= past.length;
 }
 function refresh(msg, warn = false) {
+  if (rv && looking >= 0) { if (trial && msg) trial.note = msg; return showReview(); }
   if (looking >= 0) { // an earlier position
     const x = boardAt(looking); view.show({ last: past[looking].last, check: E.inCheck(x.b, x.turn) ? E.kingAt(x.b, x.turn) : -1 });
     $('turn').textContent = looking ? `After ${numbered(looking - 1)} ${past[looking - 1].san}` : 'The start'; $('turn').dataset.side = x.turn;
@@ -259,7 +379,7 @@ function refresh(msg, warn = false) {
   view.show({ picked, targets, last, hint, check, cursor, pre: pink(), preTargets });
   let t, s = '';
   if (lesson >= 0) { t = `Lesson ${lesson + 1} of ${LESSONS.length}`; s = LESSONS[lesson].say; }
-  else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'To look back over the game, open Moves in the menu.'; }
+  else if (over) { t = over.winner ? `${SIDE[over.winner]} wins` : 'It’s a draw'; s = 'Press Review to see how good each move was.'; }
   else {
     t = opt.foe === FRIEND ? `${SIDE[g.turn]} to move` : mine ? 'Your move' : 'Computer is thinking…';
     if (drawing && !(check >= 0 && mine)) s = 'Drag an arrow or tap a square. Press Draw to stop.';
@@ -285,7 +405,9 @@ function buttons(mine) {
   $('quit').disabled = !!over || !past.length;
   const learning = lesson >= 0; $('tools').hidden = learning || looking >= 0 || !$('end').hidden; if (over || $('tools').hidden) drawing = false; $('drawB').setAttribute('aria-pressed', drawing); $('lessonbar').hidden = !learning;
   for (const id of ['plTop', 'plBot']) $(id).hidden = learning;
-  $('lookbar').hidden = looking < 0; document.body.classList.toggle('looking', looking >= 0);
+  const going = !!rv && looking >= 0; $('revbar').hidden = !going || !!trial; $('trybar').hidden = !trial; $('lookbar').hidden = looking < 0 || going;
+  if (going) { $('revNext').disabled = nextBig() < 0; $('revTry').disabled = !looking || !BAD.includes(rv.data.rows[looking - 1].kind); $('tryShow').disabled = !!trial && (trial.busy || trial.right || trial.shown); $('tryEnd').textContent = trial?.right ? 'Keep going' : 'Stop trying'; $('tryEnd').classList.toggle('go', !!trial?.right); }
+  document.body.classList.toggle('looking', looking >= 0);
   document.body.classList.toggle('plain', learning);
 }
 const packClock = () => clock && { inc: clock.inc, left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run };
@@ -297,7 +419,7 @@ function save() { // during a lesson, the game that is waiting is the one to kee
 
 function select(s) {
   clear(); hint = null; picked = s;
-  const seen = new Set(), side = g.turn;
+  const g = cur(), seen = new Set(), side = g.turn;
   targets = E.legal(g, side).filter(m => from(m) === s && !seen.has(to(m)) && seen.add(to(m))).map(m => {
     const t = to(m), n = E.make(g, m, side);
     return { s: t, take: !!n.taken, risky: lesson < 0 && Math.abs(g.b[s]) !== K && E.attacked(n.b, t, -side) };
@@ -305,6 +427,8 @@ function select(s) {
   view.lift(s); refresh();
 }
 function tap(s) {
+  if (trial) { if (trial.busy || trial.right || s < 0) return; return picked >= 0 && targets.some(t => t.s === s) ? attempt(picked, s) : s !== picked && trial.g.b[s] * trial.g.turn > 0 ? select(s) : (clear(), refresh()); }
+  if (rv) return; // a stray tap doesn't end the review
   if (looking >= 0) return live();
   if (over || s < 0) return;
   if (canPremove()) return premoveTap(s);
@@ -325,7 +449,7 @@ function askPromotion(side) {
   });
 }
 async function attempt(f, t) {
-  const my = epoch;
+  const my = epoch, g = cur();
   const options = E.legal(g, g.turn).filter(m => from(m) === f && to(m) === t);
   let m = options[0];
   if (options.length > 1) {
@@ -333,6 +457,7 @@ async function attempt(f, t) {
     m = options.find(x => promo(x) === p);
     if (!m) { view.lift(f); return refresh('The pawn stays put. Tap a square to try again.'); }
   }
+  if (trial) return tryMove(m);
   wipe();
   commit(m);
 }
@@ -395,7 +520,7 @@ function endText() {
   const w = over.winner, vs = solo(), won = vs ? w === me : !!w, who = vs ? (won ? 'You win' : 'The computer wins') : `${SIDE[w]} wins`;
   $('endT').textContent = !w ? 'It’s a draw' : over.why === 'mate' ? (won ? `Checkmate! ${who}` : `Checkmate. ${who}`) : over.why === 'time' ? `${who} on time` : who;
   $('endS').textContent = WHY[over.why](w);
-  $('back').hidden = !!clock; $('again').classList.toggle('full', !!clock);
+  $('back').hidden = !!clock;
   const r = stats[opt.foe]; $('endR').textContent = vs && r ? `Against ${isKingdom(opt.foe) ? 'the Kingdom Engine, ' : ''}level ${label(opt.foe)}: ${r[0]} won, ${r[1]} drawn, ${r[2]} lost` : '';
 }
 function finish() {
@@ -416,7 +541,7 @@ function giveUp(winner, why) {
 function start() {
   if (solo() && standIn) opt.foe = standIn; // Play again gives the Kingdom Engine another try
   else if (strong === false && opt.foe > TOP_BUILT_IN && !isKingdom(opt.foe)) opt.foe = TOP_BUILT_IN; // Play again, after a save from a stronger setup
-  epoch++; stopEngines(); standIn = 0; news = false; if (isKingdom(opt.foe)) wakeKingdom(); else kingdom.rest(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; dropPre(); clear(); wipe();
+  closeReview(); epoch++; stopEngines(); standIn = 0; news = false; if (isKingdom(opt.foe)) wakeKingdom(); else kingdom.rest(); lesson = -1; stash = null; looking = -1; busy = false; over = null; past = []; last = null; hint = null; cursor = -1; dropPre(); clear(); wipe();
   me = !solo() || opt.side === 'w' ? 1 : opt.side === 'b' ? -1 : Math.random() < .5 ? 1 : -1; swapped = false; counted = false;
   g = begin(E.newGame({ shuffle: opt.shuffle })); newClock(); face(); view.setBoard(g.b); showEnd(false); save(); refresh(); layout();
   if (!human()) computer();
@@ -424,7 +549,7 @@ function start() {
 function undo() {
   if (sketch.length && looking < 0 && lesson < 0 && !over) return setSketch(sketch.slice(0, -1)); // first, whatever you drew last
   if (busy || clock || lesson >= 0 || !(solo() ? past.some(e => e.g.turn === me) : past.length)) return;
-  looking = -1; let e; do { e = past.pop(); } while (solo() && e.g.turn !== me);
+  closeReview(); looking = -1; let e; do { e = past.pop(); } while (solo() && e.g.turn !== me);
   epoch++; g = e.g; last = e.last; over = null; hint = null; clear(); wipe(); face(); view.setBoard(g.b); showEnd(false); refresh(); layout(); save();
 }
 async function help() {
@@ -477,7 +602,8 @@ function openLog() {
     b.onclick = () => { $('log').close(); menu.close(); if (x.g !== g) reopen(x); lookAt(i + 1); refresh(); };
     li.append(b);
   });
-  $('logKey').hidden = $('logCopy').hidden = !past.length;
+  $('logKey').hidden = $('logCopy').hidden = !past.length; $('logRev').hidden = !past.length || !over;
+  $('logRev').onclick = () => { $('log').close(); menu.close(); if (x.g !== g) reopen(x); openReview(); };
   $('log').showModal(); $('log').scrollTop = 0; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 // The 2D board has one look, so there only Classic is offered. The 3D choice is kept for when the player goes back.
@@ -529,12 +655,18 @@ const newGame = () => { opt.seen = true; standIn = 0; opt.level = levels()[+$('e
 $('resume').onclick = $('menuX').onclick = () => menu.close();
 $('learn').onclick = $('helloB').onclick = () => { menu.close(); startLesson(0); };
 $('rulesM').onclick = showRules; $('rulesX').onclick = $('rulesBack').onclick = () => $('rules').close();
-$('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = live;
+$('undo').onclick = undo; $('back').onclick = undo; $('tip').onclick = help; $('again').onclick = start; $('copy').onclick = $('logCopy').onclick = copyMoves; $('live1').onclick = () => live();
 $('logB').onclick = openLog; $('logBack').onclick = () => $('log').close();
 $('viewB').onclick = () => { opt.view = opt.view === '2d' ? '3d' : '2d'; look(); drawPlayers(); if (picked >= 0) view.lift(picked); save(); };
 $('drawB').onclick = () => { drawing = !drawing; clear(); pickPre(-1); refresh(); };
 $('turnB').onclick = () => { swapped = !swapped; clear(); face(); refresh(); save(); };
 $('prev').onclick = () => lookAt(now() - 1); $('fwd').onclick = () => lookAt(now() + 1);
+$('revB').onclick = openReview; $('revBack').onclick = $('revStop').onclick = () => reviewPage.close(); $('revGo').onclick = () => { rv.to = looking < 0 ? 1 : looking; reviewPage.close(); };
+// Closing the page leaves the review, unless the player goes on to the moves.
+reviewPage.addEventListener('close', () => { if (!rv) return; if (rv.to >= 0) { const i = rv.to; rv.to = -1; return reviewAt(i); } leaveReview(); showEnd(true); layout(); });
+$('revGraph').onclick = e => { const r = $('revGraph').getBoundingClientRect(); rv.to = e.detail ? Math.max(0, Math.min(past.length, Math.round((e.clientX - r.left) / r.width * past.length))) : 1; reviewPage.close(); }; // from the keyboard: the first move
+$('revPrev').onclick = () => reviewAt(looking - 1); $('revFwd').onclick = () => reviewAt(looking + 1); $('revNext').onclick = () => { const i = nextBig(); if (i > 0) reviewAt(i); }; $('revSum').onclick = openReview;
+$('revTry').onclick = startTrial; $('tryShow').onclick = showBest; $('tryEnd').onclick = endTrial;
 $('quit').onclick = () => {
   if (over || !past.length) return;
   const resign = () => giveUp(solo() ? -me : -g.turn, 'resign');
@@ -582,12 +714,12 @@ function showRules() { guide(); $('rules').showModal(); }
 // ---------- touch, mouse, keyboard ----------
 const cv = $('board'); let down = null;
 // The piece in hand and where it may go: for the move being played, or for a premove.
-const inHand = () => canPremove() ? prePick : busy || looking >= 0 ? -1 : picked;
+const inHand = () => trial ? (trial.busy || trial.right ? -1 : picked) : canPremove() ? prePick : busy || looking >= 0 ? -1 : picked;
 const wants = s => (canPremove() ? preTargets : targets).some(t => t.s === s);
-const mayPick = s => s >= 0 && looking < 0 && !over && (canPremove() ? planned().b[s] * me > 0 : !busy && human() && g.b[s] * g.turn > 0);
+const mayPick = s => trial ? s >= 0 && !trial.busy && !trial.right && trial.g.b[s] * trial.g.turn > 0 : s >= 0 && looking < 0 && !over && (canPremove() ? planned().b[s] * me > 0 : !busy && human() && g.b[s] * g.turn > 0);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  const ink = e.button === 2 || (drawing && !e.button);
+  const ink = !rv && (e.button === 2 || (drawing && !e.button));
   if ((e.button && !ink) || down) return; const s = view.pick(e.clientX, e.clientY, ink ? undefined : wants);
   cursor = -1; down = { id: e.pointerId, x: e.clientX, y: e.clientY, s, to: s, drag: false, ink, right: e.button === 2 }; cv.setPointerCapture(e.pointerId);
   if (!ink) wipe(); // any plain click or tap on the board clears the drawing
@@ -625,10 +757,14 @@ function nearest(list, { clientX: x, clientY: y }) { let best = -1, near = cell(
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (rv && !trial && (step || e.key === 'Escape')) { // in the review, the arrow keys go through the moves
+    e.preventDefault(); return step ? void reviewAt(e.key === 'ArrowUp' ? 0 : e.key === 'ArrowDown' ? past.length : looking + step[0]) : openReview();
+  }
+  if (trial && e.key === 'Escape') return endTrial();
   if (step) {
     e.preventDefault(); cv.focus();
     const k = upside ? -1 : 1, x = cursor < 0 ? 4 : E.X(cursor) + k * step[0], y = cursor < 0 ? (upside ? 6 : 1) : E.Y(cursor) + k * step[1];
-    cursor = E.at(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))); const p = (canPremove() ? planned() : g).b[cursor];
+    cursor = E.at(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))); const p = (canPremove() ? planned() : cur()).b[cursor];
     refresh($('say').classList.contains('alert') ? $('say').textContent : '');
     $('live').textContent = `${E.name(cursor)}, ${p ? SIDE[Math.sign(p)] + ' ' + pieceName(p) : 'empty'}${wants(cursor) ? ', you can move here' : ''}`;
   } else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === cv) { e.preventDefault(); tap(cursor); }
@@ -686,4 +822,4 @@ if (saved.game?.b?.length === S) {
   if (saved.clock) clock = { ...saved.clock, since: performance.now() }; // the clock pauses while the game is closed
   refresh('Welcome back. Your game is still here.'); layout(); if (!human()) computer();
 } else { view.setBoard(g.b); refresh(); layout(); openMenu(); }
-window.FF = { view, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, plan: () => ({ arrows: arrows(), spots: spots(), drawing }), strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };
+window.FF = { view, review: openReview, rev: () => rv && { ...rv, looking, trial }, tap, E, state: () => ({ g, lesson, over, busy, picked, past: past.length, targets }), set: fen => { opt.side = 'w'; start(); g = begin(E.fromFEN(fen)); drawn = ''; view.setBoard(g.b); refresh(); }, pgn, look: lookAt, me: () => me, upside: () => upside, clock: () => clock && { left: { 1: timeLeft(1), '-1': timeLeft(-1) }, run: clock.run }, pre: () => pre, plan: () => ({ arrows: arrows(), spots: spots(), drawing }), strong: () => strong, setTime: (side, ms) => { clock.left[side] = ms + (clock.run === side ? performance.now() - clock.since : 0); } };

@@ -20,7 +20,7 @@ export function start() {
       if (w !== worker) return;
       if (data.failed) { console.warn('Kingdom Engine:', data.failed); return lost(data.failed); }
       if (data.ready) { clearTimeout(timer); up = true; return ok(true); }
-      if (data.id === job?.id) { const j = job; job = null; clearTimeout(j.timer); j.ok(data.move); }
+      if (data.id === job?.id) { const j = job; job = null; clearTimeout(j.timer); j.ok(data); }
     };
   });
 }
@@ -28,13 +28,21 @@ export function start() {
 // The best move for a position, as UCI text such as "e2e4" or "c7c8a", or null if stop() ended the search.
 // elo: the rating to play at, or null for full strength. ms: how long it may think. The lower ratings need far less.
 // Rejects when the engine can't run or doesn't answer.
-export async function best(fen, moves, { elo = null, ms }) {
+export const best = async (fen, moves, { elo = null, ms }) => (await ask(fen, moves, elo ?? 0, Math.max(50, ms)))?.move ?? null;
+// The best move at full strength and the score for the side to move, for the Game Review: { move, score, mate }, with mate in
+// half moves, negative when the side to move is the one being mated. null if stop() ended the search.
+export async function look(fen, moves, ms) {
+  const r = await ask(fen, moves, 0, ms), far = r && Math.abs(r.score); if (!r) return null; if (!r.move) throw new Error('the engine can’t read this position');
+  return { move: r.move, score: r.score, mate: far > MATE - 1000 ? Math.sign(r.score) * (MATE - far) : 0 };
+}
+const MATE = 31000; // the engine scores a checkmate n half moves away as this less n
+async function ask(fen, moves, elo, ms) {
   if (job) stop();
   if (!await start()) throw new Error('the Kingdom Engine can’t run here');
   return new Promise((ok, no) => {
-    const id = ++turn; ms = Math.max(50, Math.round(ms));
+    const id = ++turn; ms = Math.max(1, Math.round(ms));
     job = { id, ok, no, timer: setTimeout(() => close(new Error('no answer')), ms + PATIENCE) };
-    worker.postMessage({ id, start: fen, moves, elo: elo ?? 0, ms });
+    worker.postMessage({ id, start: fen, moves, elo, ms });
   });
 }
 

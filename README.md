@@ -83,6 +83,7 @@ The board and the two extra pieces come from Capablanca chess, a variant from th
 - Chess clocks like the big chess sites: Bullet (1 min, 2 | 1), Blitz (3 min, 3 | 2, 5 min), Rapid (10 min, 15 | 10) and Classical (30 min, 30 | 20). The number after the bar is the seconds added after each move. Run out of time and you lose, unless your opponent has only a king left, which is a draw
 - Premoves: while the computer is thinking, line up as many moves as you like. Each plays as soon as the computer has moved, if it's still legal; if one isn't, the rest are cancelled. Drag a piece onto one of your own to take back there if it's captured. Tap an empty square, right-click or press Escape to cancel them
 - Arrows and marked squares to plan with, on your turn or the computer's: press **Draw** and drag or tap, or use the right mouse button. Undo takes away the last one. A left click, or a tap once Draw is off, clears them all, and so does your next move
+- Game Review: once a game has ended, press Review to go back through it. It shows a graph of who was ahead, an accuracy score for each side and a rating for every move, from Brilliant to Blunder, with a sentence that explains it and an arrow for the better move. Try again lets you look for that move yourself. The engine you played against does the review, and the Kingdom Engine reviews games between two friends
 - Touch, mouse with drag and drop, or keyboard: arrows, Enter, U for undo, H for hint, F to turn the board, [ and ] to step through the moves
 - Your game is saved, so you can close it and come back
 
@@ -110,6 +111,10 @@ Fairy-Stockfish needs shared memory, which browsers allow only on pages sent wit
 | `src/levels.js` | The computer's levels: their ratings and engine settings |
 | `src/engine.js` | Talks to Fairy-Stockfish in `vendor/fsf/` over UCI, the text protocol chess engines use |
 | `src/kingdom.js`, `src/kingdom-worker.js` | Run the Kingdom Engine in `vendor/kingdom/` in its own web worker |
+| `src/review.js` | Game Review: looks over a finished game with an engine |
+| `src/ratings.js` | The rules that rate a move, from Brilliant to Blunder, and the accuracy score |
+| `src/remarks.js` | The sentence about each move |
+| `src/badges.js` | The review's badges, drawn as SVG |
 | `src/scene.js` | Board, pieces, markers and animation in 3D and 2D (three.js). |
 | `src/flat.js` | A plain 2D board for devices that can't run the 3D one |
 | `src/pieces2d.js` | The flat pieces of the 2D board, drawn as SVG |
