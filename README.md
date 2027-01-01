@@ -8,11 +8,26 @@ Play the computer at 15 levels, from 250 Elo to full strength, with a choice of 
 
 ### Watch it in action
 
-[![A 103-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, updating inside the game, and a checkmate](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
+[![A 112-second video of Kingdom Chess: the Unicorn and Dragon, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, the New and Classic 3D looks, the 2D board, the themes, updating inside the game, a checkmate, and Game Review](docs/gameplay-poster.jpg)](docs/gameplay.mp4)
 
-A 103-second tour, narrated and captioned: the new pieces, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, both 3D looks and the 2D board, the five themes, updating inside the game, and a checkmate with the Dragon. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
+A 112-second tour, narrated and captioned: the new pieces, the lessons, the computer’s rating slider, the Kingdom Engine, arrows and premoves, hints and the move list, both 3D looks and the 2D board, the five themes, updating inside the game, a checkmate with the Dragon, and Game Review. The narration and music were made with [ElevenLabs](https://elevenlabs.io).
 
-## What's new: the Kingdom Engine
+## What's new
+
+### Game Review
+
+[![A 36-second video of Game Review: a checkmate, pressing Review, the accuracy scores and the count of each rating, going through the big moments, and finding a better move with Try again](docs/game-review-poster.jpg)](docs/game-review.mp4)
+
+When a game ends, look back at it to see what went well and what to do better. New in version 1.0.49.
+
+- **To open it:** press **Review** when the game ends, or later under **Menu › Moves**.
+- **What it shows:** who was ahead at every point, how accurate each side was, and a rating for every move, from Brilliant to Blunder, with the reason.
+- **Next** jumps to the next big moment, and an arrow shows the better move.
+- **Try again** lets you go back to a mistake and find the better move yourself.
+
+It never rates moves while you're still playing.
+
+### The Kingdom Engine
 
 [![A 36-second video of the Kingdom Engine: a game against it, choosing it and its level in the menu, its test match result, and switching back to the Standard engine](docs/kingdom-engine-poster.jpg)](docs/kingdom-engine.mp4)
 
