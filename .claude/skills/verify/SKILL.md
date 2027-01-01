@@ -18,6 +18,7 @@ Works from a fresh clone. Needs Node 20 or later, network access to cdn.jsdelivr
    - Start a game as **Black**: the board turns and the computer moves first.
    - Open **Menu › Moves** and tap a move, step with the arrows, then tap the board to return. Finish a game, reload, and check **Moves** still lists it.
    - Open **Learn** in the middle of a game, then **Leave**: the game must come back.
+   - Press **Review** after a game: wait for the summary, step with the buttons and the arrow keys, press **Next**, and use **Try again** on a mistake with a wrong move and with the right one. Leave while it is still working, and check that nothing is left on the board. No rating may show while a game is being played.
    - **Resign** and check the result, then **Take back** and **Play again**.
 4. Check every square can be tapped. `window.FF` is exposed for this. In the browser console:
    `[...Array(80).keys()].filter(s => { const [x, y] = FF.view.screen(s); return FF.view.pick(x, y) !== s })`

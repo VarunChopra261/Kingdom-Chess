@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import MESHES from './meshes.js';
 import { game as E, NAMES, N, K, U, D } from './rules.js';
-import { theme as themeOf, MARKS2D, DOT, RING, ARROW, arrow } from './themes.js';
+import { theme as themeOf, MARKS2D, DOT, RING, ARROW, BETTER, EDGE, BADGE, arrow } from './themes.js';
 import { pieceURL } from './pieces2d.js';
+import { sealURL } from './badges.js';
 
 const { W, H, S } = E, still = matchMedia('(prefers-reduced-motion: reduce)');
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
@@ -131,10 +132,27 @@ export function makeScene(canvas) {
     arrows = a; spots = s; for (const o of inkG.children) if (o.material === ink) o.geometry.dispose();
     inkG.clear();
     for (const q of spots) mark(q, 'square', 'spot', .022, inkG);
-    for (const [f, t] of arrows) {
-      const at = q => { const v = place(q); return [v.x, -v.z]; }, o = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(arrow(at(f), at(t)).map(p => new THREE.Vector2(...p)))).rotateX(-Math.PI / 2), ink);
-      o.position.y = .05; o.renderOrder = 5; inkG.add(o);
-    }
+    for (const a of arrows) point(a, ink, inkG, 5);
+    dirty();
+  }
+  function point([f, t], material, into, order, fat = 0) {
+    const at = q => { const v = place(q); return [v.x, -v.z]; }, o = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(arrow(at(f), at(t), fat).map(p => new THREE.Vector2(...p)))).rotateX(-Math.PI / 2), material);
+    o.position.y = .05; o.renderOrder = order; into.add(o);
+  }
+  // The Game Review: a badge on square s, and an arrow for the better move, [from, to]. Both show over the pieces. null takes them away.
+  const rateG = new THREE.Group(), better = M(...BETTER), rim = M(EDGE), seals = {}; better.depthTest = rim.depthTest = false; scene.add(rateG); let rated = null;
+  function seal(kind) {
+    return seals[kind] ??= (() => {
+      const cv = document.createElement('canvas'), map = new THREE.CanvasTexture(cv), im = new Image(); cv.width = cv.height = 192; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+      im.onload = () => { cv.getContext('2d').drawImage(im, 0, 0, 192, 192); map.needsUpdate = true; dirty(); }; im.src = sealURL(kind);
+      return new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true });
+    })();
+  }
+  function rate(what = rated) {
+    rated = what; for (const o of rateG.children) if (!o.isSprite) o.geometry.dispose();
+    rateG.clear();
+    if (rated?.better) { point(rated.better, rim, rateG, 6, .035); point(rated.better, better, rateG, 7); }
+    if (rated?.kind) { const o = new THREE.Sprite(seal(rated.kind)), v = place(rated.s); o.position.set(v.x + BADGE.x, .06, v.z + BADGE.z); o.scale.setScalar(BADGE.size); o.renderOrder = 8; rateG.add(o); }
     dirty();
   }
 
@@ -208,7 +226,7 @@ export function makeScene(canvas) {
     lift(null); turned = v;
     for (const t of tiles) { const y = t.position.y; t.position.copy(place(t.userData.s)); t.position.y = y; }
     for (const o of pieces.values()) { o.position.copy(place(o.userData.s)); dress(o, o.userData.p); }
-    plan();
+    plan(); rate();
   }
 
   // ---- 2D or 3D ----
@@ -216,7 +234,7 @@ export function makeScene(canvas) {
     flat = v === '2d'; cam = flat ? cam2 : cam3;
     for (const o of pieces.values()) show3d(o);
     for (const o of [...props, ...tiles, island]) o.visible = !flat;
-    sheet.visible = flat; sun.castShadow = !flat; fitted = ''; show(shown); plan();
+    sheet.visible = flat; sun.castShadow = !flat; fitted = ''; show(shown); plan(); rate();
   }
 
   // ---- the look of the 3D board: new or classic ----
@@ -372,5 +390,5 @@ export function makeScene(canvas) {
     dirty();
   }
   const cheer = side => [0, 1, 2, 3, 4].forEach(i => setTimeout(() => burst(new THREE.Vector3((i - 2) * 2.2, 1.5, (i % 2) * 3 - 1.5), side > 0 ? colorsOf(1) : side < 0 ? colorsOf(-1) : ['#ffffff', '#ffd23f'], 26), i * 220));
-  return { setBoard, move, show, plan, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setStyle, setTheme, setTurned, iconURL };
+  return { setBoard, move, show, plan, rate, lift, drag, pick, fit, screen, screenAt, flatView, cheer, dirty, setView, setStyle, setTheme, setTurned, iconURL };
 }
